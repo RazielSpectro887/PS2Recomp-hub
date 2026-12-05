@@ -43,7 +43,11 @@
 4. **Função do original nunca some**: se um marco esbarrar em limitação do upstream
    (ex.: config só aceita um `ghidra_output`), a limitação é documentada na tela e no registro,
    não escondida atrás de uma promessa.
-5. **Backup antes de sobrescrever** (decisão do usuário, 05/12/2026): todo salvamento do
+5. **Melhorias pequenas opcionais não consomem versão** (decisão do usuário, 05/12/2026):
+   polishes e acessórios (novos idiomas, por exemplo) entram como melhoria dentro da próxima
+   versão planejada — não viram atualização própria nem salto de número. Só marcos nomeados
+   nesta escada consomem uma unidade.
+6. **Backup antes de sobrescrever** (decisão do usuário, 05/12/2026): todo salvamento do
    `config.toml` pela interface guarda primeiro uma cópia com data/hora em `backups/`
    (rotação dos mais recentes, por disciplina de disco). É garantia interna transversal —
    não consome unidade de versão própria; restauração manual ganha tela própria só se o

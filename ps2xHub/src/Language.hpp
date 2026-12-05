@@ -14,7 +14,10 @@ namespace ps2xhub {
 
 enum class Language {
     PtBR,
+    PtPT,
     En,
+    Es,
+    ZhCN,  // menu chega junto com a fonte CJK (medida seguinte)
 };
 
 // Modo da interface: Simples (padrão, intuitivo) ou Avançado (superconjunto explicado).
@@ -65,8 +68,12 @@ public:
     const char* Tr(const char* key) const;
 
 private:
+    void PopulateEuropeanPortuguese();
+    void PopulateSpanish();
     void Save() const;
     const char* Lookup(const char* key, Language language) const;
+    static const char* CodeOf(Language language);
+    static Language LanguageOfCode(const std::string& code);
 
     Language m_current = Language::PtBR;
     UiMode m_mode = UiMode::Simple;
@@ -81,6 +88,10 @@ private:
     std::array<float, 4> m_accent = {0.20f, 0.50f, 0.85f, 1.0f};
     std::string m_settingsPath;
     std::map<std::string, std::array<const char*, 2>> m_table;  // [0]=pt-BR, [1]=en
+    // Overlays por idioma: chave ausente cai para pt-BR (nunca tela em branco).
+    std::map<std::string, std::string> m_ptPT;
+    std::map<std::string, std::string> m_es;
+    std::map<std::string, std::string> m_zhCN;
 };
 
 LanguageManager& Lang();

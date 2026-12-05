@@ -500,6 +500,18 @@
 - **Lição/ação:** confirmação manual pendente: editar uma entrada, salvar tabelas, conferir
   `backups/` e o valor no `config.toml` relido. Bump para 0.1.2 só no empacotamento final.
 
+### 🟢/🔴 Idiomas pt-PT/es (melhoria pequena na v0.1.2) + erro de qualificação corrigido (05/12/2026)
+- **Tipo:** 🟢 acerto com 🔴 erro de compilação no caminho
+- **Contexto:** decisão do usuário — antes de novas funções, mais acessibilidade linguística;
+  classificado como **melhoria pequena opcional** (não consome unidade de versão, PLANO_03 regra 5).
+- **Erro:** retorno de `LanguageOfCode` qualificado como `LanguageManager::Language` (o enum vive
+  no namespace, não na classe) — C2039 na primeira compilação; corrigido e recompilado limpo.
+- **Evidência:** overlays pt-PT (diferenças lexicais: ficheiro/guardar/Definições/Pesquisar) e es
+  (tabela completa) sobre a base pt-BR/en provada, com fallback pt-BR por chave; menus e combo de
+  Settings generalizados para 4 idiomas; `language=es` semeado lido sem erro (janela maximizada).
+- **Lição/ação:** chinês é a medida seguinte **com fonte CJK mesclada** — sem glifo, tradução é teatro.
+  Cópia oficial desta etapa pendente de fechar a janela em uso.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

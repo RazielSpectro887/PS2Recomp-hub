@@ -1580,11 +1580,17 @@ void DrawSettingsWindow(HubUiState& state) {
     }
 
     ImGui::Text("%s", lang.Tr("menu_language"));
-    const char* langOptions[2] = {lang.Tr("lang_ptbr"), lang.Tr("lang_en")};
-    int langChoice = lang.IsEnglish() ? 1 : 0;
+    const ps2xhub::Language kLanguages[4] = {ps2xhub::Language::PtBR, ps2xhub::Language::PtPT,
+                                             ps2xhub::Language::En, ps2xhub::Language::Es};
+    const char* langOptions[4] = {lang.Tr("lang_ptbr"), lang.Tr("lang_ptpt"), lang.Tr("lang_en"),
+                                  lang.Tr("lang_es")};
+    int langChoice = 0;
+    for (int i = 0; i < 4; ++i) {
+        if (lang.Current() == kLanguages[i]) langChoice = i;
+    }
     ImGui::SetNextItemWidth(320);
-    if (ImGui::Combo("##Language", &langChoice, langOptions, 2)) {
-        lang.Set(langChoice == 1 ? ps2xhub::Language::En : ps2xhub::Language::PtBR);
+    if (ImGui::Combo("##Language", &langChoice, langOptions, 4)) {
+        lang.Set(kLanguages[langChoice]);
     }
 
     ImGui::Spacing();
@@ -1828,11 +1834,21 @@ void DrawMainWindow(HubUiState& state, float fps) {
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu(lang.Tr("menu_language"))) {
-            if (ImGui::MenuItem(lang.Tr("lang_ptbr"), nullptr, !lang.IsEnglish())) {
-                lang.Set(ps2xhub::Language::PtBR);
-            }
-            if (ImGui::MenuItem(lang.Tr("lang_en"), nullptr, lang.IsEnglish())) {
-                lang.Set(ps2xhub::Language::En);
+            struct LangOption {
+                ps2xhub::Language language;
+                const char* key;
+            };
+            const LangOption options[] = {
+                {ps2xhub::Language::PtBR, "lang_ptbr"},
+                {ps2xhub::Language::PtPT, "lang_ptpt"},
+                {ps2xhub::Language::En, "lang_en"},
+                {ps2xhub::Language::Es, "lang_es"},
+            };
+            for (const LangOption& option : options) {
+                if (ImGui::MenuItem(lang.Tr(option.key), nullptr,
+                                    lang.Current() == option.language)) {
+                    lang.Set(option.language);
+                }
             }
             ImGui::EndMenu();
         }

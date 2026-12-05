@@ -276,4 +276,7 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
   - F6a polish (05/12/2026): logs com **Salvar** (`hub_log.txt` ao lado do exe), jump tables
     com **entradas detalhadas** (índice → destino) além do resumo, e **seleção de fonte**
     (`Font_1.ttf`/`Font_2.ttf`, persistida e copiadas no pós-build e no pacote).
+  - Idiomas pt-PT/es (melhoria pequena dentro da v0.1.2, 05/12/2026): overlays por chave com
+    fallback pt-BR; português de Portugal e espanhol completos em menus/Settings
+    (`language=pt-PT|es`). Chinês entra na medida seguinte com fonte CJK mesclada.
 - [ ] F6 — build/run do jogo gerado.
