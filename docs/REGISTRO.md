@@ -353,6 +353,20 @@
 - **Lição/ação:** pacote pequeno é consequência do desenho (libs estáticas + 1 DLL);
   a pasta `dist` é descartável e ignorada — o que vale é o procedimento reproduzível da F5b.
 
+### 🔴→🟢 F5b runtime estático: o libdwarf tinha a própria chave (05/12/2026)
+- **Tipo:** 🔴 erro de build, corrigido; 🟢 pacote sem redistribuível
+- **Contexto:** build de distribuição com `CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded` global.
+- **Evidência (erro):** link falhou com 10 erros, todos `__imp_strdup`/`__imp_getcwd` do
+  `dwarf.lib`/`OLDNAMES.lib` na reta final — 447 MB de árvore montada para nada.
+- **Causa raiz:** o CMake do libdwarf **ignora** a variável global quando sua própria cache
+  `LIBDWARF_CRT` (padrão `MD`) manda compilar como DLL CRT; os objetos ficaram MD num exe MT.
+- **Correção:** reconfigurar com `-DLIBDWARF_CRT=MT` (knob suportado pelo próprio upstream,
+  zero patch). Rebuild exit 0; `dumpbin /dependents` do exe **e** da `SDL2.dll` sem nenhum
+  `MSVCP140`/`VCRUNTIME140*`/api-ms CRT; pacote de 7,02 MB abre isolado e maximizado;
+  árvore `build_dist` apagada ao final.
+- **Lição/ação:** “global” no CMake pode ser furado por subprojeto com cache própria —
+  em pacotamento, conferir o `dumpbin` e não pressupor que a flag pegou em tudo.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

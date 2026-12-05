@@ -243,4 +243,9 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
     (exe + SDL2.dll + fonte + LICENSE/NOTICE/README, **6,67 MB**), abertura verificada da pasta
     isolada. `dumpbin`: dependências externas = SDL2.dll + runtime MSVC (`MSVCP140`,
     `VCRUNTIME140*`, api-ms CRT) — o link estático é a F5b.
+  - F5b (05/12/2026): build separado `build_dist` com `-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`
+    **e `-DLIBDWARF_CRT=MT`** (sem isso o libdwarf compilava MD e o link quebrava em
+    `__imp_strdup`/`__imp_getcwd`). `dumpbin` final: exe e `SDL2.dll` sem `MSVCP140`/
+    `VCRUNTIME140`/api-ms CRT — só SDL2 + DLLs do Windows. Pacote atualizado (7,02 MB),
+    abertura isolada verificada, árvore `build_dist` apagada ao final (disciplina de disco).
 - [ ] F6 — build/run do jogo gerado.
