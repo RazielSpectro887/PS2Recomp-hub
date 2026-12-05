@@ -237,14 +237,23 @@ void StartAnalysis(HubUiState& state) {
     if (state.busy.exchange(true)) return;
     state.analysisStatus.store(static_cast<int>(AnalysisStatus::Running));
     const std::string path = state.elf.path;
-    state.worker = std::async(std::launch::async, [&state, path]() {
+    const std::string ghidraPath = state.ghidraBuffer;
+    state.worker = std::async(std::launch::async, [&state, path, ghidraPath]() {
         try {
             auto analyzer = std::make_shared<ps2recomp::ElfAnalyzer>(path);
-            const bool ok = analyzer->analyze();
+            bool ok = analyzer->analyze();
+            bool csvOk = true;
+            if (ok && !ghidraPath.empty()) {
+                // Mapa do Ghidra aplicado junto da análise, ainda na thread: o analisador
+                // só é publicado depois, então a lista já nasce com os nomes do mapa.
+                csvOk = analyzer->importGhidraMap(ghidraPath);
+            }
             {
                 std::lock_guard<std::mutex> lock(state.mutex);
                 if (ok) {
                     state.analyzer = analyzer;
+                    state.csvApplied = csvOk && !ghidraPath.empty();
+                    state.csvImportFailed = !csvOk && !ghidraPath.empty();
                     state.analysisStatus.store(static_cast<int>(AnalysisStatus::Done));
                 } else {
                     state.analysisStatus.store(static_cast<int>(AnalysisStatus::Failed));
@@ -630,6 +639,23 @@ void StartDiagnostics(HubUiState& state) {
 }
 #endif
 
+#if defined(PS2X_HUB_LINKED_LIBS)
+// Aplica o CSV escolhido ao analisador atual (chamado na thread da UI a partir das
+// Configurações ou do Passo 2, como o Studio já fazia; nunca durante um job em thread).
+bool ApplyCsvToAnalyzer(HubUiState& state) {
+    std::shared_ptr<ps2recomp::ElfAnalyzer> analyzer;
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        analyzer = state.analyzer;
+    }
+    if (!analyzer || state.ghidraBuffer[0] == '\0') return false;
+    const bool ok = analyzer->importGhidraMap(state.ghidraBuffer);
+    state.csvApplied = ok;
+    state.csvImportFailed = !ok;
+    return ok;
+}
+#endif
+
 bool ValidateElf(const std::string& path, ElfInfo& info) {
     info = ElfInfo{};
     info.path = path;
@@ -844,6 +870,35 @@ void DrawStepAnalyze(HubUiState& state) {
     ImGui::TextWrapped("%s", lang.Tr("analyze_hint"));
     ImGui::Spacing();
 
+    // CSV do Ghidra também mora aqui: faz parte da análise (mesmo campo das Configurações).
+    ImGui::Text("%s", lang.Tr("ghidra_optional"));
+    ImGui::SetNextItemWidth(520);
+    if (ImGui::InputText("##GhidraStep2", state.ghidraBuffer, sizeof(state.ghidraBuffer))) {
+        state.csvApplied = false;
+        state.csvImportFailed = false;
+        state.configSaved = false;
+    }
+    ImGui::SameLine();
+#if defined(_WIN32)
+    if (ImGui::Button(lang.Tr("choose_csv"))) {
+        std::string picked;
+        if (PickFileGeneric("Arquivos CSV (*.csv)\0*.csv\0Todos os arquivos (*.*)\0*.*\0",
+                            picked)) {
+            std::snprintf(state.ghidraBuffer, sizeof(state.ghidraBuffer), "%s", picked.c_str());
+            state.csvApplied = false;
+            state.csvImportFailed = false;
+            state.configSaved = false;
+        }
+    }
+#endif
+    if (state.ghidraBuffer[0] != '\0') {
+        std::error_code ec;
+        if (!std::filesystem::exists(state.ghidraBuffer, ec)) {
+            ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("csv_not_found"));
+        }
+    }
+    ImGui::Spacing();
+
 #if defined(PS2X_HUB_LINKED_LIBS)
     const bool canRun = state.elf.valid && !state.busy.load();
     if (!canRun) ImGui::BeginDisabled();
@@ -868,6 +923,18 @@ void DrawStepAnalyze(HubUiState& state) {
         const std::size_t count = analyzer ? analyzer->getFunctions().size() : 0;
         ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), lang.Tr("analysis_done"), count);
         ImGui::Spacing();
+        if (state.ghidraBuffer[0] != '\0') {
+            if (ImGui::Button(lang.Tr("csv_import_btn"), ImVec2(280, 34))) {
+                ApplyCsvToAnalyzer(state);
+            }
+            if (state.csvApplied) {
+                ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), "%s", lang.Tr("csv_imported"));
+            } else if (state.csvImportFailed) {
+                ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s",
+                                   lang.Tr("csv_import_failed"));
+            }
+            ImGui::Spacing();
+        }
         if (ImGui::Button(lang.Tr("continue_functions"), ImVec2(280, 38))) {
             state.currentStep = 2;
         }
@@ -1697,9 +1764,7 @@ void DrawSettingsWindow(HubUiState& state) {
         const bool canImport = analyzer && state.ghidraBuffer[0] != '\0' && !state.busy.load();
         if (!canImport) ImGui::BeginDisabled();
         if (ImGui::Button(lang.Tr("csv_import_btn"), ImVec2(220, 32))) {
-            const bool ok = analyzer->importGhidraMap(state.ghidraBuffer);
-            state.csvApplied = ok;
-            state.csvImportFailed = !ok;
+            ApplyCsvToAnalyzer(state);
         }
         if (!canImport) ImGui::EndDisabled();
     }

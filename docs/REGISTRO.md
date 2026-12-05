@@ -554,6 +554,24 @@
 - **Lição/ação:** preferência explícita do usuário sempre vence a do sistema; coreano, ao entrar,
   sai do fallback inglês automaticamente pelo mesmo caminho.
 
+### 🟢 CSV do Ghidra também no Passo 2 (05/12/2026)
+- **Tipo:** 🟢 acerto (melhoria pequena dentro da v0.1.2)
+- **Contexto:** decisão do usuário — o mapa faz parte da análise, então o campo mora também na
+  Etapa 2, sincronizado com as Configurações (mesmo `ghidraBuffer`).
+- **Evidência:** escolher o CSV antes de analisar aplica o `importGhidraMap` ainda na thread de
+  análise, antes de publicar o analisador (lista já nasce nomeada, sem corrida com a UI);
+  pós-análise, o botão Aplicar do Passo 2 usa o mesmo helper das Configurações. Build exit 0 e
+  janela maximizada verificadas no integrado; cópia oficial pendente (exe em uso no teste do usuário).
+- **Lição/ação:** melhorar a experiência em volta da função existente inclui colocá-la no passo
+  do fluxo onde ela acontece naturalmente — não só na tela de configurações.
+
+### 🟣 Regra de co-localização: funções que se complementam ficam juntas (05/12/2026)
+- **Tipo:** 🟣 decisão do usuário
+- **Regra:** quando duas funções se complementam, elas devem estar **no mesmo lugar** na interface —
+  o CSV mora nas Configurações (gestão) **e** no Passo 2 (onde a análise acontece), sincronizado
+  pelo mesmo estado; diagnosticar fica junto das configurações do sistema nos dois modos.
+  Espalhar função complementar para longe do seu par é fricção para quem está aprendendo.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

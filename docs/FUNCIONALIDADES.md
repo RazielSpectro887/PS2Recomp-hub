@@ -239,7 +239,9 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         limpar/aplicar nos dois modos), aplica na hora via `ElfAnalyzer::importGhidraMap`
         (renomeia/acrescenta funções na lista) e o mesmo caminho é salvo no config
         (`ghidra_output`) para o `ElfParser` usar na recompilação. O Passo 4 mostra o resumo
-        com atalho para as Configurações.
+        com atalho para as Configurações. O mesmo campo também mora no **Passo 2 (Análise)** —
+        funções que se complementam ficam no mesmo lugar: escolhendo o CSV antes de analisar,
+        o mapa é aplicado ainda na thread de análise e a lista já nasce com os nomes.
       - **Tutorial do Avançado (05/12/2026):** primeira ativação do modo Avançado abre janela
         de boas-vindas dispensável (persistida como `advancedTour=1`); tooltips explicativos na
         estratégia da função, nos patches avançados e no botão de diagnóstico; menu Ajuda →
