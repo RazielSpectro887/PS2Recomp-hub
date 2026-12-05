@@ -367,6 +367,17 @@
 - **Lição/ação:** “global” no CMake pode ser furado por subprojeto com cache própria —
   em pacotamento, conferir o `dumpbin` e não pressupor que a flag pegou em tudo.
 
+### 🟢 F4e Hex + Preview de código no Passo 3 (05/12/2026)
+- **Tipo:** 🟢 acerto
+- **Contexto:** paridade com o Workspace do Studio — faltavam a visão Hex e o preview de C++.
+- **Evidência:** build integrado exit 0; Hex obtém os bytes por **seção do ELF** (`ElfParser`,
+  endereço virtual → dados da seção) com fallback para a imagem bruta — sem assumir que
+  endereço virtual =offset no arquivo; Preview localiza o `.cpp` real pelo padrão
+  `<nome>_0x<hex>.cpp` do `getOutputPath` upstream e só aparece após recompilação concluída.
+  Janela maximizada verificada e exe oficial substituído (hash idêntico).
+- **Lição/ação:** confirmação visual (clicar numa função e abrir as abas Hex/Código após
+  recompilar) é manual do usuário; jump tables seguem somente leitura por desenho da etapa.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

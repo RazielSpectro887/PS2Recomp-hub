@@ -31,6 +31,7 @@
 
 #if defined(PS2X_HUB_LINKED_LIBS)
 #include "ps2recomp/elf_analyzer.h"
+#include "ps2recomp/elf_parser.h"
 #include "ps2recomp/ps2_recompiler.h"
 #endif
 
@@ -71,6 +72,7 @@ struct ElfInfo {
     std::uint32_t magic = 0;
     bool valid = false;
     bool attempted = false;
+    std::vector<std::uint8_t> data;  // conteúdo do arquivo (para exibições simples)
 };
 
 enum class AnalysisStatus {
@@ -156,6 +158,15 @@ struct HubUiState {
     char search[128] = "";
     int selectedFuncIndex = -1;
     std::map<std::string, OverrideStatus> overrides;
+
+    // Hex + preview (F4e), cacheados por seleção.
+    int hexForIndex = -1;
+    std::string hexText;
+    std::vector<std::string> generatedFiles;
+    std::size_t genFilesForCount = static_cast<std::size_t>(-1);
+    int previewForIndex = -1;
+    bool previewNotFound = false;
+    std::vector<char> previewBuf;
 
     // Ajustes + config (F3a)
     char outputBuffer[1024] = "output";
@@ -528,6 +539,11 @@ bool ValidateElf(const std::string& path, ElfInfo& info) {
                  (static_cast<std::uint32_t>(magic[2]) << 16) |
                  (static_cast<std::uint32_t>(magic[3]) << 24);
     info.valid = magic[0] == 0x7f && magic[1] == 'E' && magic[2] == 'L' && magic[3] == 'F';
+    if (info.valid) {
+        file.clear();
+        file.seekg(0);
+        info.data.assign(std::istreambuf_iterator<char>(file), std::istreambuf_iterator<char>());
+    }
     return info.valid;
 }
 
@@ -841,6 +857,64 @@ ImVec4 OverrideColor(OverrideStatus status) {
     }
 }
 
+#if defined(PS2X_HUB_LINKED_LIBS)
+std::string FormatHexDump(std::uint32_t start, const std::vector<std::uint8_t>& bytes) {
+    std::string out;
+    char buf[16];
+    for (std::size_t off = 0; off < bytes.size(); off += 16) {
+        std::snprintf(buf, sizeof(buf), "%08x  ", start + static_cast<std::uint32_t>(off));
+        out += buf;
+        const std::size_t row = std::min<std::size_t>(16, bytes.size() - off);
+        for (std::size_t i = 0; i < 16; ++i) {
+            if (i < row) {
+                std::snprintf(buf, sizeof(buf), "%02x ", bytes[off + i]);
+                out += buf;
+            } else {
+                out += "   ";
+            }
+        }
+        out += " ";
+        for (std::size_t i = 0; i < row; ++i) {
+            const std::uint8_t c = bytes[off + i];
+            out += (c >= 32 && c < 127) ? static_cast<char>(c) : '.';
+        }
+        out += "\n";
+    }
+    return out;
+}
+
+// Bytes da função por seção do ELF (endereço virtual -> dados da seção), com fallback
+// para a imagem bruta do arquivo quando nenhuma seção cobre o intervalo.
+std::vector<std::uint8_t> LoadFunctionBytes(const HubUiState& state,
+                                            const ps2recomp::Function& func) {
+    std::vector<std::uint8_t> out;
+    ps2recomp::ElfParser parser(state.elf.path);
+    if (parser.parse()) {
+        const std::uint64_t wantEnd = func.end;
+        for (const auto& sec : parser.getSections()) {
+            if (!sec.data) continue;
+            const std::uint64_t secStart = sec.address;
+            const std::uint64_t secEnd = secStart + sec.size;
+            const std::uint64_t begin = std::max<std::uint64_t>(func.start, secStart);
+            const std::uint64_t end = std::min<std::uint64_t>(wantEnd, secEnd);
+            if (begin < end) {
+                const auto* src = sec.data + (begin - secStart);
+                out.insert(out.end(), src, src + (end - begin));
+            }
+        }
+        if (!out.empty()) return out;
+    }
+    if (func.start < state.elf.data.size()) {
+        const std::size_t begin = func.start;
+        const std::size_t end =
+            std::min<std::size_t>(func.end, state.elf.data.size());
+        if (end > begin) out.assign(state.elf.data.begin() + static_cast<long>(begin),
+                                    state.elf.data.begin() + static_cast<long>(end));
+    }
+    return out;
+}
+#endif
+
 void DrawStepFunctions(HubUiState& state) {
     auto& lang = ps2xhub::Lang();
 
@@ -927,31 +1001,106 @@ void DrawStepFunctions(HubUiState& state) {
         state.selectedFuncIndex < static_cast<int>(funcs.size())) {
         const auto& func = funcs[static_cast<std::size_t>(state.selectedFuncIndex)];
 
-        OverrideStatus current = OverrideStatus::Default;
-        const auto found = state.overrides.find(func.name);
-        if (found != state.overrides.end()) current = found->second;
+        if (ImGui::BeginTabBar("InspectorTabs")) {
+            if (ImGui::BeginTabItem(lang.Tr("tab_details"))) {
+                OverrideStatus current = OverrideStatus::Default;
+                const auto found = state.overrides.find(func.name);
+                if (found != state.overrides.end()) current = found->second;
 
-        const char* options[4] = {lang.Tr("strategy_default"), lang.Tr("strategy_stub"),
-                                  lang.Tr("strategy_skip"), lang.Tr("strategy_force")};
-        int choice = static_cast<int>(current);
-        ImGui::TextDisabled("%s", lang.Tr("strategy_label"));
-        ImGui::SetNextItemWidth(320);
-        if (ImGui::Combo("##Strategy", &choice, options, 4)) {
-            state.overrides[func.name] = static_cast<OverrideStatus>(choice);
-        }
-        if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("%s", lang.Tr("strategy_tip"));
-        }
-        ImGui::Spacing();
-        ImGui::Text("%s 0x%08x", lang.Tr("meta_address"), func.start);
-        ImGui::Text("%s %u bytes", lang.Tr("meta_size"), func.end - func.start);
-        ImGui::Text("%s %zu", lang.Tr("meta_instructions"), func.instructions.size());
-        if (lang.IsAdvanced()) {
-            ImGui::TextDisabled(lang.Tr("advanced_calls"), func.callers.size(),
-                                func.callees.size());
+                const char* options[4] = {lang.Tr("strategy_default"), lang.Tr("strategy_stub"),
+                                          lang.Tr("strategy_skip"), lang.Tr("strategy_force")};
+                int choice = static_cast<int>(current);
+                ImGui::TextDisabled("%s", lang.Tr("strategy_label"));
+                ImGui::SetNextItemWidth(320);
+                if (ImGui::Combo("##Strategy", &choice, options, 4)) {
+                    state.overrides[func.name] = static_cast<OverrideStatus>(choice);
+                }
+                if (ImGui::IsItemHovered()) {
+                    ImGui::SetTooltip("%s", lang.Tr("strategy_tip"));
+                }
+                ImGui::Spacing();
+                ImGui::Text("%s 0x%08x", lang.Tr("meta_address"), func.start);
+                ImGui::Text("%s %u bytes", lang.Tr("meta_size"), func.end - func.start);
+                ImGui::Text("%s %zu", lang.Tr("meta_instructions"), func.instructions.size());
+                if (lang.IsAdvanced()) {
+                    ImGui::TextDisabled(lang.Tr("advanced_calls"), func.callers.size(),
+                                        func.callees.size());
+                }
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem(lang.Tr("tab_hex"))) {
+                if (state.hexForIndex != state.selectedFuncIndex) {
+                    const std::vector<std::uint8_t> bytes = LoadFunctionBytes(state, func);
+                    state.hexText = FormatHexDump(func.start, bytes);
+                    state.hexForIndex = state.selectedFuncIndex;
+                }
+                ImGui::BeginChild("HexView", ImVec2(0, 230), true);
+                ImGui::TextUnformatted(state.hexText.c_str());
+                ImGui::EndChild();
+                ImGui::EndTabItem();
+            }
+
+            if (ImGui::BeginTabItem(lang.Tr("tab_code"))) {
+                const bool recompDone =
+                    state.recompStatus.load() == static_cast<int>(AnalysisStatus::Done);
+                if (!recompDone) {
+                    ImGui::TextDisabled("%s", lang.Tr("preview_not_yet"));
+                } else {
+                    const std::size_t scanCount = state.recompFileCount.load();
+                    if (state.genFilesForCount != scanCount) {
+                        state.generatedFiles.clear();
+                        std::error_code ec;
+                        for (const auto& entry :
+                             std::filesystem::directory_iterator(state.outputBuffer, ec)) {
+                            if (entry.is_regular_file(ec) &&
+                                entry.path().extension() == ".cpp") {
+                                state.generatedFiles.push_back(entry.path().string());
+                            }
+                        }
+                        state.genFilesForCount = scanCount;
+                        state.previewForIndex = -1;
+                    }
+
+                    if (state.previewForIndex != state.selectedFuncIndex) {
+                        state.previewBuf.clear();
+                        state.previewNotFound = true;
+                        char hexbuf[16];
+                        std::snprintf(hexbuf, sizeof(hexbuf), "%x", func.start);
+                        const std::string suffixA = std::string("_0x") + hexbuf + ".cpp";
+                        const std::string suffixB = std::string("func_") + hexbuf + ".cpp";
+                        for (const std::string& file : state.generatedFiles) {
+                            const std::string lower = LowerAscii(file);
+                            if (lower.ends_with(suffixA) || lower.ends_with(suffixB)) {
+                                std::ifstream in(file, std::ios::binary);
+                                const std::string text((std::istreambuf_iterator<char>(in)),
+                                                       std::istreambuf_iterator<char>());
+                                state.previewBuf.assign(text.begin(), text.end());
+                                state.previewBuf.push_back('\0');
+                                state.previewNotFound = false;
+                                break;
+                            }
+                        }
+                        state.previewForIndex = state.selectedFuncIndex;
+                    }
+
+                    if (state.previewNotFound) {
+                        ImGui::TextDisabled("%s", lang.Tr("preview_not_found"));
+                    } else {
+                        if (ImGui::Button(lang.Tr("copy_all"))) {
+                            ImGui::SetClipboardText(state.previewBuf.data());
+                        }
+                        ImGui::InputTextMultiline("##Preview", state.previewBuf.data(),
+                                                  state.previewBuf.size(), ImVec2(-1, 230),
+                                                  ImGuiInputTextFlags_ReadOnly);
+                    }
+                }
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
         }
     } else {
-        ImGui::TextDisabled("%s", lang.Tr("analysis_first"));
+        ImGui::TextDisabled("%s", lang.Tr("select_function_first"));
     }
 #else
     ImGui::TextDisabled("%s", lang.Tr("analysis_first"));

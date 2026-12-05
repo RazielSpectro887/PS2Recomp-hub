@@ -225,6 +225,11 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         recarregar/salvar/copiar. O modo Avançado tem **estética tecnológica** (fundo
         azul-petróleo + detalhes em ciano no tema escuro; no tema **Claro** os destaques mudam
         mas a base clara é respeitada) — o Simples permanece intacto. FPS só aparece no Avançado.
+      - **F4e Hex + Preview (05/12/2026):** o inspector do Passo 3 virou abas — Detalhes
+        (estratégia/meta), **Hex** (bytes da função por seção do ELF via `ElfParser`, com
+        fallback para a imagem bruta) e **Código gerado** (lê o `.cpp` real da recompilação
+        localizado pelo sufixo `_0x<endereço>`, com copiar). Fecha os dois itens de Workspace
+        que o Studio tinha e o Hub ainda não tinha.
       - **CSV do Ghidra em Configurações (05/12/2026):** função **existente no upstream que não
         pode ser removida — foi melhorada, não trocada**: mora nas Configurações (escolher/
         limpar/aplicar nos dois modos), aplica na hora via `ElfAnalyzer::importGhidraMap`
