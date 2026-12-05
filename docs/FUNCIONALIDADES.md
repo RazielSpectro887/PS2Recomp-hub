@@ -253,4 +253,8 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
     `__imp_strdup`/`__imp_getcwd`). `dumpbin` final: exe e `SDL2.dll` sem `MSVCP140`/
     `VCRUNTIME140`/api-ms CRT — só SDL2 + DLLs do Windows. Pacote atualizado (7,02 MB),
     abertura isolada verificada, árvore `build_dist` apagada ao final (disciplina de disco).
+  - F5c (05/12/2026): `scripts/build-dist.ps1` reproduzível versionado (configure /MT +
+    `LIBDWARF_CRT=MT`, reaproveita clones da baseline, build serial, `dumpbin` como gate,
+    monta a `dist` e apaga a árvore temporária). Pacote final de 7,04 MB verificado abrindo
+    da pasta isolada, sem runtime MSVC dinâmico. O script é UTF-8 com BOM (Windows PowerShell 5.1).
 - [ ] F6 — build/run do jogo gerado.

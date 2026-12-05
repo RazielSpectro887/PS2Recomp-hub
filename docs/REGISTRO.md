@@ -378,6 +378,19 @@
 - **Lição/ação:** confirmação visual (clicar numa função e abrir as abas Hex/Código após
   recompilar) é manual do usuário; jump tables seguem somente leitura por desenho da etapa.
 
+### 🔴→🟢 F5c script de pacote reproduzível + lição do BOM (05/12/2026)
+- **Tipo:** 🔴 erro de codificação na 1ª execução; 🟢 pacote final verde
+- **Contexto:** transformar o empacotamento manual da F5b em script versionado
+  (`scripts/build-dist.ps1`): configure /MT + `LIBDWARF_CRT=MT`, build serial, gate por
+  `dumpbin`, montagem da `dist` e limpeza da árvore temporária.
+- **Erro:** na 1ª execução o Windows PowerShell 5.1 leu o `.ps1` sem BOM como ANSI, os acentos
+  viraram bytes inválidos e o parser morreu na string "concluído" — **antes** de qualquer build.
+- **Correção:** converter o script para UTF-8 **com BOM** (`EF BB BF` verificado); a 2ª execução
+  foi ponta a ponta verde (configure 560,9 s com downloads SDL/fmt/dwarf/etc, build exit 0,
+  dumpbin sem MSVC, pacote de 7,04 MB, `build_dist` apagada liberando ~450 MB).
+- **Lição/ação:** script `.ps1` destinado ao PS 5.1 leva BOM UTF-8 ou fica só-ASCII — sempre.
+  E empacotamento só é oficial quando o procedimento está no repo, não na memória de quem rodou.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
