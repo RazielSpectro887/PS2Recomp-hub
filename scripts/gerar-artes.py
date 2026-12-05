@@ -174,11 +174,85 @@ def arte3_minimalista():
     return img.convert("RGB")
 
 
+def arte1b_interface():
+    """Banner v2: código bruto (terminal) -> fluxo -> janela do Hub com os 5 passos."""
+    w, h = 2048, 1024
+    img = base_canvas(w, h, seed=41)
+    d = ImageDraw.Draw(img)
+
+    text(d, (90, 80), "PS2Recomp Hub", 88)
+    d.rectangle([94, 205, 470, 215], fill=CYAN + (255,))
+    text(d, (90, 240), "a interface que faltava", 42, LIGHT)
+
+    # Celeiro pequeno ao fundo, atrás da janela
+    barn(d, 1520, 880, 600, 500, CYAN_DIM + (200,), (6, 34, 48, 210), 5)
+
+    # Esquerda: terminal bruto (linhas de código abstratas, sem texto)
+    tx0, ty0, tw, th = 90, 340, 560, 440
+    d.rounded_rectangle([tx0, ty0, tx0 + tw, ty0 + th], radius=18,
+                        fill=(4, 18, 28, 235), outline=CYAN_DIM + (220,), width=3)
+    for i, cx in enumerate((tx0 + 34, tx0 + 66, tx0 + 98)):
+        r = 9
+        d.ellipse([cx - r, ty0 + 22 - r, cx + r, ty0 + 22 + r],
+                  outline=CYAN_DIM + (220,), width=3)
+    rng = random.Random(7)
+    y = ty0 + 80
+    while y < ty0 + th - 40:
+        segs = rng.randrange(1, 4)
+        x = tx0 + 30 + rng.randrange(0, 60)
+        for _ in range(segs):
+            ln = rng.randrange(40, 170)
+            col = CYAN_DIM if rng.random() < 0.7 else (140, 200, 220)
+            d.rectangle([x, y, min(x + ln, tx0 + tw - 30), y + 10], fill=col + (190,))
+            x += ln + 22
+            if x > tx0 + tw - 90:
+                break
+        y += 34
+
+    # Fluxo (setas) do terminal para a interface
+    for fx in (700, 790, 880):
+        d.line([(fx, 540), (fx + 44, 560), (fx, 580)], fill=CYAN + (255,), width=7, joint="curve")
+
+    # Direita: janela do Hub com os 5 passos
+    wx0, wy0, ww, wh = 1010, 310, 760, 520
+    d.rounded_rectangle([wx0, wy0, wx0 + ww, wy0 + wh], radius=20,
+                        fill=(7, 30, 44, 245), outline=CYAN + (255,), width=4)
+    d.rectangle([wx0, wy0, wx0 + ww, wy0 + 62], fill=(4, 22, 34, 255))
+    d.rounded_rectangle([wx0, wy0, wx0 + ww, wy0 + 62], radius=20,
+                        outline=CYAN + (255,), width=4)
+    d.rectangle([wx0, wy0 + 40, wx0 + ww, wy0 + 62], fill=(4, 22, 34, 255))
+    text(d, (wx0 + 28, wy0 + 14), "PS2Recomp Hub", 34)
+    # Sidebar com os 5 passos
+    sx = wx0 + 30
+    for i in range(5):
+        cy = wy0 + 120 + i * 62
+        done = i == 0
+        col = CYAN if done else CYAN_DIM
+        d.ellipse([sx, cy - 20, sx + 40, cy + 20], outline=col + (255,), width=3)
+        text_centered(d, sx + 20, cy - 17, str(i + 1), 30, col + (255,))
+        d.rectangle([sx + 58, cy - 7, sx + 150, cy + 7], fill=col + (200 if done else 130,))
+    # Conteúdo: linhas + botão primário
+    cx0 = wx0 + 250
+    for j, ln in enumerate((330, 260, 390, 210)):
+        d.rectangle([cx0, wy0 + 120 + j * 52, cx0 + ln, wy0 + 134 + j * 52],
+                    fill=(160, 215, 235, 170))
+    bx0, by0 = cx0, wy0 + 370
+    d.rounded_rectangle([bx0, by0, bx0 + 300, by0 + 58], radius=14,
+                        outline=CYAN + (255,), width=4)
+    d.line([(bx0 + 24, by0 + 30), (bx0 + 44, by0 + 46), (bx0 + 76, by0 + 12)],
+           fill=CYAN + (255,), width=6, joint="curve")
+    d.rectangle([bx0 + 100, by0 + 20, bx0 + 260, by0 + 38], fill=CYAN + (220,))
+
+    version_pill(d, 90, 850, "v0.1.0")
+    return img.convert("RGB")
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     arte1_banner().save(OUT / "arte-1-banner-amplo.png", optimize=True)
     arte2_capa().save(OUT / "arte-2-capa-release.png", optimize=True)
     arte3_minimalista().save(OUT / "arte-3-minimalista.png", optimize=True)
+    arte1b_interface().save(OUT / "arte-1b-interface.png", optimize=True)
     print("Artes geradas em", OUT)
 
 

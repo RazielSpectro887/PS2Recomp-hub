@@ -425,6 +425,16 @@
 - **Lição/ação:** arte de divulgação não pode depender de serviço com credencial alheia;
   gerador versionado no repo reproduz as imagens (e permite ajustar) a qualquer momento.
 
+### 🟢 Arte v2 "a interface que faltava" (05/12/2026)
+- **Tipo:** 🟢 acerto (revisão visual a pedido do usuário)
+- **Contexto:** a arte-1 aprovado na estética, mas o usuário pediu conexão maior com a proposta —
+  dar interface a algo que originalmente não tinha.
+- **Evidência:** nova `arte-1b-interface.png` gerada pelo mesmo script: terminal de código bruto
+  à esquerda, setas de fluxo ao centro e a janela do Hub com os 5 passos à direita, celeiro ao
+  fundo; conferência visual aprovada. Cópia em Downloads para escolha do usuário.
+- **Lição/ação:** arte de divulgação boa conta a proposta em 2 segundos — antes/depois fala mais
+  que engrenagem sozinha.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
