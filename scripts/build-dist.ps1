@@ -85,6 +85,7 @@ New-Item -ItemType Directory -Force $dist | Out-Null
 Copy-Item $exe (Join-Path $dist 'ps2xHub.exe') -Force
 Copy-Item (Join-Path $release 'SDL2.dll') (Join-Path $dist 'SDL2.dll') -Force
 Copy-Item (Join-Path $release 'Font_1.ttf') (Join-Path $dist 'Font_1.ttf') -Force
+Copy-Item (Join-Path $release 'Font_2.ttf') (Join-Path $dist 'Font_2.ttf') -Force
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $dist 'LICENSE') -Force
 Copy-Item (Join-Path $root 'NOTICE') (Join-Path $dist 'NOTICE') -Force
 

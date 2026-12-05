@@ -245,6 +245,9 @@ void LanguageManager::Init(const std::string& settingsPath) {
         {"clear_logs", {"Limpar", "Clear"}},
         {"jump_table_line",
          {"0x%08x · registrador base %u · %zu entradas", "0x%08x · base register %u · %zu entries"}},
+        {"save_log", {"Salvar log", "Save log"}},
+        {"log_saved", {"Log salvo em:", "Log saved to:"}},
+        {"jump_entry_line", {"índice %zu -> 0x%08x", "index %zu -> 0x%08x"}},
         {"toml_not_saved",
          {"Salve a configuração primeiro (botão acima) para editar o arquivo.",
           "Save the configuration first (button above) to edit the file."}},
@@ -282,6 +285,7 @@ void LanguageManager::Init(const std::string& settingsPath) {
     m_advancedTourSeen = false;
     m_theme = ThemeMode::Dark;
     m_fontSize = 18.0f;
+    m_fontFile = "Font_1.ttf";
     m_uiScale = 1.0f;
     m_startMaximized = true;
     m_windowWidth = 1280;
@@ -314,6 +318,9 @@ void LanguageManager::Init(const std::string& settingsPath) {
                                               : ThemeMode::Dark;
             } else if ((n = startsWith("fontSize=")) >= 0) {
                 m_fontSize = std::stof(line.substr(static_cast<std::size_t>(n)));
+            } else if ((n = startsWith("font=")) >= 0) {
+                const std::string v = line.substr(static_cast<std::size_t>(n));
+                if (v == "Font_1.ttf" || v == "Font_2.ttf") m_fontFile = v;
             } else if ((n = startsWith("uiScale=")) >= 0) {
                 m_uiScale = std::stof(line.substr(static_cast<std::size_t>(n)));
             } else if ((n = startsWith("maximized=")) >= 0) {
@@ -376,6 +383,11 @@ void LanguageManager::SetFontSize(float size) {
     Save();
 }
 
+void LanguageManager::SetFontFile(const std::string& fileName) {
+    m_fontFile = (fileName == "Font_2.ttf") ? "Font_2.ttf" : "Font_1.ttf";
+    Save();
+}
+
 void LanguageManager::SetUiScale(float scale) {
     m_uiScale = scale;
     Save();
@@ -407,6 +419,7 @@ void LanguageManager::Save() const {
          << (m_theme == ThemeMode::Light ? "light" : (m_theme == ThemeMode::Custom ? "custom" : "dark"))
          << "\n";
     file << "fontSize=" << m_fontSize << "\n";
+    file << "font=" << m_fontFile << "\n";
     file << "uiScale=" << m_uiScale << "\n";
     file << "maximized=" << (m_startMaximized ? 1 : 0) << "\n";
     file << "window=" << m_windowWidth << "x" << m_windowHeight << "\n";

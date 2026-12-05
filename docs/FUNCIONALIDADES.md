@@ -265,4 +265,7 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
   - F4f (05/12/2026): painel de logs ganha **Copiar tudo** e **Limpar**; jump tables ganham
     listagem somente leitura (endereço/registrador base/entradas) no Passo 4 Avançado,
     a partir do config carregado.
+  - F6a polish (05/12/2026): logs com **Salvar** (`hub_log.txt` ao lado do exe), jump tables
+    com **entradas detalhadas** (índice → destino) além do resumo, e **seleção de fonte**
+    (`Font_1.ttf`/`Font_2.ttf`, persistida e copiadas no pós-build e no pacote).
 - [ ] F6 — build/run do jogo gerado.

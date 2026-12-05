@@ -49,6 +49,8 @@ public:
     void SetTheme(ThemeMode theme);
     float FontSize() const { return m_fontSize; }
     void SetFontSize(float size);
+    const std::string& FontFile() const { return m_fontFile; }
+    void SetFontFile(const std::string& fileName);
     float UiScale() const { return m_uiScale; }
     void SetUiScale(float scale);
     bool StartMaximized() const { return m_startMaximized; }
@@ -71,6 +73,7 @@ private:
     bool m_advancedTourSeen = false;
     ThemeMode m_theme = ThemeMode::Dark;
     float m_fontSize = 18.0f;
+    std::string m_fontFile = "Font_1.ttf";
     float m_uiScale = 1.0f;
     bool m_startMaximized = true;
     int m_windowWidth = 1280;

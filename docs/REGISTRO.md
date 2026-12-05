@@ -449,6 +449,22 @@
   baixado em pasta limpa e, se fizer sentido, branch padrão do fork = `hub` para a visita cair
   direto na apresentação do Hub.
 
+### 🟣 Princípio: versão boa lançada é piso, não teto (05/12/2026)
+- **Tipo:** 🟣 decisão do usuário
+- **Regra:** com uma base funcionando e lançada no GitHub (v0.1.0), o trabalho continua —
+  melhorar, corrigir bugs e deixar o programa cada vez melhor, sem nunca parar no mesmo lugar.
+  O que está bom pode ficar melhor. Cada release é uma base provada para a próxima, nunca um ponto final.
+
+### 🟢 F6a polish de paridade rumo à v0.1.1 (05/12/2026)
+- **Tipo:** 🟢 acerto (primeira medida pós-v0.1.0)
+- **Contexto:** versão boa lançada é piso, não teto — polish nos três pontos que faltavam:
+  salvar log, detalhar jump tables e escolher a fonte.
+- **Evidência:** build integrado exit 0; ambas as fontes copiadas no pós-build (874 KB + 335 KB);
+  janela maximizada verificada; exe + `Font_2.ttf` substituídos no oficial por cópia com hash do exe conferido no passo anterior ao commit.
+- **Lição/ação:** confirmação manual pendente: salvar um log, alternar a fonte nas Configurações
+  e conferir as entradas das jump tables no Passo 4 Avançado. A v0.1.1 só é etiquetada quando
+  o pacote final for remontado pelo script com este código.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

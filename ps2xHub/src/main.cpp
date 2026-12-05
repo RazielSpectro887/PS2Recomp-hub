@@ -186,6 +186,9 @@ struct HubUiState {
     std::vector<MmioRow> mmioRows;
     std::size_t jumpTableCount = 0;
     std::vector<std::string> jumpTableSummaries;
+    std::vector<std::string> jumpTableEntries;
+    std::string exeDir;
+    bool logSaved = false;
     bool tablesLoaded = false;
     std::vector<char> tomlBuf;
     bool tomlLoaded = false;
@@ -343,11 +346,18 @@ bool LoadConfigTables(HubUiState& state) {
         }
         state.jumpTableCount = config.jumpTables.size();
         state.jumpTableSummaries.clear();
+        state.jumpTableEntries.clear();
         for (const auto& table : config.jumpTables) {
             char buf[160];
             std::snprintf(buf, sizeof(buf), ps2xhub::Lang().Tr("jump_table_line"), table.address,
                           table.baseRegister, table.entries.size());
             state.jumpTableSummaries.push_back(buf);
+            for (const auto& entry : table.entries) {
+                char ebuf[160];
+                std::snprintf(ebuf, sizeof(ebuf), ps2xhub::Lang().Tr("jump_entry_line"),
+                              entry.index, entry.target);
+                state.jumpTableEntries.push_back(ebuf);
+            }
         }
         state.tablesLoaded = true;
         return true;
@@ -803,6 +813,20 @@ void DrawLogs(HubUiState& state, float height) {
         std::lock_guard<std::mutex> lock(state.mutex);
         state.logs.clear();
         state.logVersion.fetch_add(1);
+        state.logSaved = false;
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(lang.Tr("save_log"))) {
+        std::ofstream out(state.exeDir + "hub_log.txt");
+        if (out) {
+            for (const std::string& line : lines) {
+                out << line << "\n";
+            }
+            state.logSaved = true;
+        }
+    }
+    if (state.logSaved) {
+        ImGui::TextDisabled("%s hub_log.txt", lang.Tr("log_saved"));
     }
     ImGui::BeginChild("Logs", ImVec2(0, height), true);
     for (const std::string& line : lines) {
@@ -1236,9 +1260,15 @@ void DrawStepAdjust(HubUiState& state) {
 
         ImGui::TextDisabled(lang.Tr("jump_tables_info"), state.jumpTableCount);
         if (!state.jumpTableSummaries.empty()) {
-            ImGui::BeginChild("JumpTables", ImVec2(0, 90), true);
+            ImGui::BeginChild("JumpTables", ImVec2(0, 150), true);
             for (const std::string& summary : state.jumpTableSummaries) {
                 ImGui::TextUnformatted(summary.c_str());
+            }
+            if (!state.jumpTableEntries.empty()) {
+                ImGui::Separator();
+                for (const std::string& entry : state.jumpTableEntries) {
+                    ImGui::TextUnformatted(entry.c_str());
+                }
             }
             ImGui::EndChild();
         }
@@ -1444,6 +1474,14 @@ void DrawSettingsWindow(HubUiState& state) {
     ImGui::SetNextItemWidth(320);
     if (ImGui::SliderFloat(lang.Tr("font_size_label"), &fontSize, 14.0f, 28.0f, "%.0f")) {
         lang.SetFontSize(fontSize);
+        state.fontRebuildPending = true;
+    }
+
+    const char* fontOptions[2] = {"Font_1.ttf", "Font_2.ttf"};
+    int fontChoice = lang.FontFile() == "Font_2.ttf" ? 1 : 0;
+    ImGui::SetNextItemWidth(320);
+    if (ImGui::Combo("##FontFile", &fontChoice, fontOptions, 2)) {
+        lang.SetFontFile(fontOptions[fontChoice]);
         state.fontRebuildPending = true;
     }
 
@@ -1821,7 +1859,7 @@ int main(int argc, char** argv) {
 
     if (!basePath.empty()) {
         ImFont* font = io.Fonts->AddFontFromFileTTF(
-            (basePath + "Font_1.ttf").c_str(), ps2xhub::Lang().FontSize());
+            (basePath + ps2xhub::Lang().FontFile()).c_str(), ps2xhub::Lang().FontSize());
         if (!font) io.Fonts->AddFontDefault();
     }
     io.FontGlobalScale = ps2xhub::Lang().UiScale();
@@ -1832,6 +1870,7 @@ int main(int argc, char** argv) {
     ImGui_ImplOpenGL3_Init("#version 130");
 
     HubUiState state;
+    state.exeDir = basePath;
     state.showAdvancedWelcome =
         ps2xhub::Lang().IsAdvanced() && !ps2xhub::Lang().AdvancedTourSeen();
     state.configPath = basePath + "config.toml";
@@ -1863,7 +1902,7 @@ int main(int argc, char** argv) {
             io.Fonts->Clear();
             ImFont* font = nullptr;
             if (!basePath.empty()) {
-                font = io.Fonts->AddFontFromFileTTF((basePath + "Font_1.ttf").c_str(),
+                font = io.Fonts->AddFontFromFileTTF((basePath + ps2xhub::Lang().FontFile()).c_str(),
                                                    ps2xhub::Lang().FontSize());
             }
             if (!font) io.Fonts->AddFontDefault();

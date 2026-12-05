@@ -91,4 +91,12 @@ if(WIN32)
                 "$<TARGET_FILE_DIR:ps2xHub>/Font_1.ttf"
             COMMENT "Copiando Font_1.ttf para a pasta do ps2xHub")
     endif()
+    set(HUB_FONT2 "${CMAKE_CURRENT_SOURCE_DIR}/../ps2xStudio/external/Font/Font_2.ttf")
+    if(EXISTS "${HUB_FONT2}")
+        add_custom_command(TARGET ps2xHub POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                "${HUB_FONT2}"
+                "$<TARGET_FILE_DIR:ps2xHub>/Font_2.ttf"
+            COMMENT "Copiando Font_2.ttf para a pasta do ps2xHub")
+    endif()
 endif()
