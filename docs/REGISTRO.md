@@ -342,6 +342,17 @@
 - **Lição/ação:** regra reafirmada — função do upstream se expõe e se melhora a experiência em
   volta dela; nunca se remove nem se substitui a semântica dela.
 
+### 🟢 F5a pacote local de distribuição testado (05/12/2026)
+- **Tipo:** 🟢 acerto
+- **Contexto:** antes de qualquer lançamento, provar que o Hub abre como produto isolado —
+  só os arquivos da pasta, sem árvore de build por perto.
+- **Evidência:** `build_hub\dist\PS2RecompHub-v0.0.1-win64` com 6 arquivos / 6,67 MB
+  (exe 4,3 MB com libs estáticas, SDL2.dll, Font_1.ttf, LICENSE, NOTICE, README.txt);
+  abertura maximizada verificada a partir da pasta. `dumpbin /dependents`: além das DLLs do
+  Windows e da `SDL2.dll`, só o runtime MSVC dinâmico — alvo direto do link estático (F5b).
+- **Lição/ação:** pacote pequeno é consequência do desenho (libs estáticas + 1 DLL);
+  a pasta `dist` é descartável e ignorada — o que vale é o procedimento reproduzível da F5b.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

@@ -239,4 +239,8 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
 - [ ] F3 — config/stubs/skip/patches/CSV/preview/recompilar.
 - [ ] F4 — diagnostics completo, settings, PT-BR.
 - [ ] F5 — release Windows + CI + ícone.
+  - F5a (05/12/2026): pacote local montado em `build_hub\dist\PS2RecompHub-v0.0.1-win64`
+    (exe + SDL2.dll + fonte + LICENSE/NOTICE/README, **6,67 MB**), abertura verificada da pasta
+    isolada. `dumpbin`: dependências externas = SDL2.dll + runtime MSVC (`MSVCP140`,
+    `VCRUNTIME140*`, api-ms CRT) — o link estático é a F5b.
 - [ ] F6 — build/run do jogo gerado.
