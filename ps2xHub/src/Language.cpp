@@ -247,7 +247,7 @@ void LanguageManager::PopulateChinese() {
         {"lang_ptpt", "葡萄牙语（葡萄牙）"},
         {"lang_en", "英语"},
         {"lang_es", "西班牙语"},
-        {"lang_zh", "Chino Simplificado (简体中文)"},
+        {"lang_zh", "简体中文"},
         {"m0_title", "M0 — 基础"},
         {"m0_bullet1", "已锁定 PS2Recomp v0.4 基础并编译成功（4/5 个目标；测试 263/263）。"},
         {"m0_bullet2", "全新界面：不会移除任何现有功能。"},

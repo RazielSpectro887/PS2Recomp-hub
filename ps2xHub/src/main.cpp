@@ -1583,8 +1583,8 @@ void DrawSettingsWindow(HubUiState& state) {
     const ps2xhub::Language kLanguages[5] = {ps2xhub::Language::PtBR, ps2xhub::Language::PtPT,
                                              ps2xhub::Language::En, ps2xhub::Language::Es,
                                              ps2xhub::Language::ZhCN};
-    const char* langOptions[5] = {lang.Tr("lang_ptbr"), lang.Tr("lang_ptpt"), lang.Tr("lang_en"),
-                                  lang.Tr("lang_es"), lang.Tr("lang_zh")};
+    const char* langOptions[5] = {"Português (Brasil)", "Português (Portugal)", "English",
+                                  "Español", lang.Tr("lang_zh")};
     int langChoice = 0;
     for (int i = 0; i < 5; ++i) {
         if (lang.Current() == kLanguages[i]) langChoice = i;
@@ -1835,20 +1835,25 @@ void DrawMainWindow(HubUiState& state, float fps) {
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu(lang.Tr("menu_language"))) {
+            // Nomes dos idiomas são fixos na forma nativa em qualquer idioma selecionado.
             struct LangOption {
                 ps2xhub::Language language;
-                const char* key;
+                const char* nativeName;
             };
             const LangOption options[] = {
-                {ps2xhub::Language::PtBR, "lang_ptbr"},
-                {ps2xhub::Language::PtPT, "lang_ptpt"},
-                {ps2xhub::Language::En, "lang_en"},
-                {ps2xhub::Language::Es, "lang_es"},
-                {ps2xhub::Language::ZhCN, "lang_zh"},
+                {ps2xhub::Language::PtBR, "Português (Brasil)"},
+                {ps2xhub::Language::PtPT, "Português (Portugal)"},
+                {ps2xhub::Language::En, "English"},
+                {ps2xhub::Language::Es, "Español"},
+                {ps2xhub::Language::ZhCN, "简体中文"},
             };
             for (const LangOption& option : options) {
-                if (ImGui::MenuItem(lang.Tr(option.key), nullptr,
-                                    lang.Current() == option.language)) {
+                // Chinês mostra o indicativo traduzido + nativo (como em pt: "Chinês Simplificado
+                // (简体中文)"); os demais nomes são fixos na forma nativa.
+                const char* label = option.language == ps2xhub::Language::ZhCN
+                                        ? lang.Tr("lang_zh")
+                                        : option.nativeName;
+                if (ImGui::MenuItem(label, nullptr, lang.Current() == option.language)) {
                     lang.Set(option.language);
                 }
             }

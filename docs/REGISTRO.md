@@ -522,8 +522,12 @@
   por troca de fonte/tamanho; build exit 0 e janela maximizada com `language=zh-CN` semeado.
 - **Lição/ação:** confirmação visual dos glifos é manual do usuário (alternar para 简体中文).
   Idioma novo daqui pra frente = overlay + (se preciso) faixa de glifos — a estrutura já suporta.
-  Etiqueta do item no menu de idiomas mostra o nome legível no idioma atual + o nativo
-  (ex.: "Chinês Simplificado (简体中文)") para ser reconhecível como os demais itens.
+  Nomes dos idiomas no menu: os quatro em alfabeto latino são **fixos na forma nativa**
+  (Português (Brasil), Português (Portugal), English, Español) em qualquer idioma selecionado;
+  o item chinês mostra o **indicativo traduzido + nativo** ("Chinês Simplificado (简体中文)" em
+  pt, ≈ em en/es, só 简体中文 em zh) — padrão que o japonês seguirá ao entrar. Incluída a
+  correção da entrada `lang_zh` da tabela chinesa, que uma edição cruzada havia trocado pelo
+  texto em espanhol (visto na captura do usuário).
 
 ---
 
