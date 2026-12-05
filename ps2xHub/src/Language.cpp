@@ -3,7 +3,15 @@
 #include "Language.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
+
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#endif
 
 namespace ps2xhub {
 
@@ -879,10 +887,17 @@ void LanguageManager::Init(const std::string& settingsPath) {
     m_windowWidth = 1280;
     m_windowHeight = 800;
     m_accent = {0.20f, 0.50f, 0.85f, 1.0f};
-    if (m_settingsPath.empty()) return;
+    bool foundLanguage = false;
+    if (m_settingsPath.empty()) {
+        m_current = DetectOsLanguage();
+        return;
+    }
 
     std::ifstream file(m_settingsPath);
-    if (!file) return;
+    if (!file) {
+        m_current = DetectOsLanguage();
+        return;
+    }
     std::string line;
     while (std::getline(file, line)) {
         const auto startsWith = [&line](const char* prefix) {
@@ -893,6 +908,7 @@ void LanguageManager::Init(const std::string& settingsPath) {
         try {
             if ((n = startsWith("language=")) >= 0) {
                 m_current = LanguageOfCode(line.substr(static_cast<std::size_t>(n)));
+                foundLanguage = true;
             } else if ((n = startsWith("mode=")) >= 0) {
                 m_mode = (line.substr(static_cast<std::size_t>(n)) == "advanced") ? UiMode::Advanced
                                                                                     : UiMode::Simple;
@@ -930,6 +946,47 @@ void LanguageManager::Init(const std::string& settingsPath) {
             // Linha inválida no ini: mantém o padrão atual e segue.
         }
     }
+    if (!foundLanguage) {
+        m_current = DetectOsLanguage();
+    }
+}
+
+Language LanguageManager::DetectOsLanguage() {
+#if defined(_WIN32)
+    const LANGID langId = GetUserDefaultUILanguage();
+    const WORD primary = PRIMARYLANGID(langId);
+    const WORD sub = SUBLANGID(langId);
+    switch (primary) {
+        case 0x09:  // inglês
+            return Language::En;
+        case 0x0A:  // espanhol
+            return Language::Es;
+        case 0x11:  // japonês
+            return Language::JaJP;
+        case 0x04:  // chinês (simplificado ou tradicional -> simplificado por enquanto)
+            return Language::ZhCN;
+        case 0x16:  // português: distingue Brasil (0x0816) de Portugal (0x0416)
+            return sub == 0x0416 ? Language::PtPT : Language::PtBR;
+        case 0x12:  // coreano: ainda sem tabela -> inglês como fallback global
+            return Language::En;
+        default:
+            return Language::En;
+    }
+#else
+    const char* env = std::getenv("LANGUAGE");
+    if (!env || !*env) env = std::getenv("LC_ALL");
+    if (!env || !*env) env = std::getenv("LANG");
+    if (env) {
+        const std::string value = env;
+        if (value.rfind("pt_PT", 0) == 0) return Language::PtPT;
+        if (value.rfind("pt", 0) == 0) return Language::PtBR;
+        if (value.rfind("es", 0) == 0) return Language::Es;
+        if (value.rfind("ja", 0) == 0) return Language::JaJP;
+        if (value.rfind("zh", 0) == 0) return Language::ZhCN;
+        if (value.rfind("en", 0) == 0) return Language::En;
+    }
+    return Language::PtBR;
+#endif
 }
 
 const char* LanguageManager::Lookup(const char* key, Language language) const {

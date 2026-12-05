@@ -77,6 +77,8 @@ private:
     const char* Lookup(const char* key, Language language) const;
     static const char* CodeOf(Language language);
     static Language LanguageOfCode(const std::string& code);
+    // Idioma do sistema operacional (primeira execução, sem preferência salva).
+    static Language DetectOsLanguage();
 
     Language m_current = Language::PtBR;
     UiMode m_mode = UiMode::Simple;

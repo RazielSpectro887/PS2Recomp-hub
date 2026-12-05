@@ -542,6 +542,18 @@
 - **Lição/ação:** padrão de idioma não-latino fechado em dois casos (zh/ja): indicativo+nativo
   no menu, fonte CJK do sistema mesclada, fallback pt-BR por chave.
 
+### 🟢 Detecção do idioma do computador na primeira execução (05/12/2026)
+- **Tipo:** 🟢 acerto (melhoria pequena na v0.1.2, sem unidade própria)
+- **Contexto:** decisão do usuário — o programa identifica o idioma da máquina da pessoa:
+  computador em inglês abre em inglês, em português volta ao português, e assim por diante,
+  para termos um controle melhor da experiência de primeira abertura.
+- **Evidência:** `DetectOsLanguage` via `GetUserDefaultUILanguage` (distingue pt-BR `0x0816` de
+  pt-PT `0x0416`; es/ja/zh mapeados; coreano e demais sem tabela caem para inglês) aplicada
+  **só** quando não há chave `language=` salva; build exit 0; lançamento sem ini abre maximizado
+  e **não cria** o arquivo (detecção é em memória até o usuário trocar explicitamente).
+- **Lição/ação:** preferência explícita do usuário sempre vence a do sistema; coreano, ao entrar,
+  sai do fallback inglês automaticamente pelo mesmo caminho.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

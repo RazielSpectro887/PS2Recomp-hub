@@ -284,6 +284,10 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
     Japonês (melhoria pequena na v0.1.2): tabela completa e, com o idioma ativo, a fonte
     **Yu Gothic** é mesclada primeiro (demais idiomas seguem com YaHei/SimSun); menus em 6 idiomas,
     com o item japonês no padrão indicativo traduzido + nativo (`Japonês (日本語)` em pt).
+  - Detecção de idioma do computador (05/12/2026): sem preferência salva, a primeira execução
+    usa o idioma de exibição do SO (`GetUserDefaultUILanguage` no Windows, distinguindo
+    pt-BR de pt-PT; inglês como fallback global para idiomas ainda sem tabela, coreano incluso).
+    Preferência salva no ini sempre prevalece; detecção não grava arquivo sozinha.
   - Idiomas pt-PT/es (melhoria pequena dentro da v0.1.2, 05/12/2026): overlays por chave com
     fallback pt-BR; português de Portugal e espanhol completos em menus/Settings
     (`language=pt-PT|es`). Chinês entra na medida seguinte com fonte CJK mesclada.
