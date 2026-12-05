@@ -402,6 +402,17 @@
   no lugar, o Hub cobre o inventário do Studio — a substituição dele segue o protocolo do
   PLANO_02 §8 (paridade + aceite do usuário), não um clique nosso.
 
+### 🟢 F5d pacote v0.1.0 gerado e etiquetado (05/12/2026)
+- **Tipo:** 🟢 acerto
+- **Contexto:** com F4 completa (config avançada, CSV, diagnostics, settings, tutorial, Hex/Preview),
+  carimbo da primeira versão de lançamento foi preparado — sem declarar consolidado antes do
+  teste manual de fluxo completo (recompilar pela UI) pelo usuário.
+- **Evidência:** script exit 0 ponta a ponta (configure 1321,8 s com downloads SDL/fmt/dwarf/etc,
+  build serial exit 0, gate dumpbin sem MSVC, pacote 7,04 MB, árvore temporária apagada);
+  abertura maximizada verificada da pasta isolada; zip de 3.003.720 bytes; pasta 0.0.1 aposentada.
+- **Lição/ação:** tag `v0.1.0` aponta o commit exato do pacote; qualquer correção pós-teste
+  manual gera `v0.1.1` — nunca se regrava uma tag publicada em silêncio.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

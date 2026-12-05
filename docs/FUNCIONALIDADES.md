@@ -257,6 +257,10 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
     `LIBDWARF_CRT=MT`, reaproveita clones da baseline, build serial, `dumpbin` como gate,
     monta a `dist` e apaga a árvore temporária). Pacote final de 7,04 MB verificado abrindo
     da pasta isolada, sem runtime MSVC dinâmico. O script é UTF-8 com BOM (Windows PowerShell 5.1).
+  - F5d (05/12/2026): versão carimbada **0.1.0**; pacote estático reconstruído pelo script
+    (7,04 MB), verificado abrindo da pasta isolada e zipado (**3.003.720 bytes**) em
+    `build_hub\dist\PS2RecompHub-v0.1.0-win64.zip`; pasta 0.0.1 aposentada. Tag `v0.1.0`
+    enviada ao fork — upload do Release é ação manual do usuário (ver roteiro no chat).
   - F4f (05/12/2026): painel de logs ganha **Copiar tudo** e **Limpar**; jump tables ganham
     listagem somente leitura (endereço/registrador base/entradas) no Passo 4 Avançado,
     a partir do config carregado.
