@@ -4,7 +4,7 @@
 |---|---|
 | Regra | Subir **uma unidade** por atualização lançada: v0.1.0 → v0.1.1 → v0.1.2 … (decisão do usuário) |
 | Critério de cada marco | Função(ões) do PS2Recomp original acessível(is) na interface, explicada(s) e verificada(s) |
-| Status | **proposta para aprovação/ajuste de ordem pelo usuário** |
+| Status | **OFICIAL — aprovada e fixada pelo usuário em 05/12/2026** (ordem só muda por decisão expressa dele) |
 
 ---
 

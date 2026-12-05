@@ -89,6 +89,8 @@ Onde colar: página do fork → lateral direita em **About** → ícone de engre
 - **`1.0.0`**: somente quando o Hub estiver consolidado como ferramenta estável completa.
 - Versão **não publicada** pode continuar crescendo em código até o próximo marco;
   numera-se na hora de lançar, não a cada commit.
+- **Escada oficial de marcos** (qual função do original entra em cada unidade):
+  ver `docs/PLANOS/PLANO_03_MARCOS.md`, fixada pelo usuário em 05/12/2026.
 
 ## Como atualizar quando sair uma versão nova do upstream
 
