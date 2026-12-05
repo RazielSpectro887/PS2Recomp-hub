@@ -572,6 +572,18 @@
   pelo mesmo estado; diagnosticar fica junto das configurações do sistema nos dois modos.
   Espalhar função complementar para longe do seu par é fricção para quem está aprendendo.
 
+### 🟢 Pacote v0.1.2 gerado pelo script (05/12/2026)
+- **Tipo:** 🟢 acerto
+- **Evidência:** bump para 0.1.2 no CMake (fonte única); `scripts/build-dist.ps1` ponta a ponta
+  verde (configure 610,8 s reaproveitando clones, build exit 0, gate dumpbin sem MSVC,
+  pacote de 7,43 MB com as duas fontes, árvore temporária apagada); abertura maximizada da
+  pasta isolada verificada; zip de 3.233.044 bytes copiado para Downloads (tamanho conferido);
+  dist/zip da v0.1.1 aposentados; exe oficial substituído pela
+  build estática verificada.
+- **Lição/ação:** o pacote da v0.1.2 carrega jump tables editáveis, backup, 6 idiomas com
+  detecção do SO e etiquetas corrigidas — mas a confirmação manual do editar-jump-tables +
+  salvar/fluxo completo pelo usuário continua sendo a porteira do upload do Release.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

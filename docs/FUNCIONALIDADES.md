@@ -278,6 +278,10 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
   - F6a polish (05/12/2026): logs com **Salvar** (`hub_log.txt` ao lado do exe), jump tables
     com **entradas detalhadas** (índice → destino) além do resumo, e **seleção de fonte**
     (`Font_1.ttf`/`Font_2.ttf`, persistida e copiadas no pós-build e no pacote).
+  - **v0.1.2 empacotada (05/12/2026):** jump tables editáveis + backup automático + idiomas
+    pt-PT/es/zh/ja com detecção do SO; pacote estático reconstruído pelo script (**7,43 MB**,
+    zip de **3.233.044 bytes** em Downloads), verificado abrindo isolado e maximizado;
+    pasta/zip da v0.1.1 aposentados. Tag `v0.1.2` enviada — upload do Release é manual do usuário.
   - Idiomas pt-PT/es/zh-CN (melhorias pequenas dentro da v0.1.2, 05/12/2026): gerenciador
     generalizado para N idiomas com overlays por chave e fallback pt-BR; português de Portugal
     (ajustes lexicais) e espanhol completos; chinês simplificado completo com **fonte CJK do
