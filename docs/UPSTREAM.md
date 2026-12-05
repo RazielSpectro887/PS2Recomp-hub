@@ -81,9 +81,11 @@ Onde colar: página do fork → lateral direita em **About** → ícone de engre
 > Sempre que atingimos um marco grande, muda a versão — senão chegamos à "atualização 100"
 > sem termos feito quase nada.
 
-- **Patch (`0.1.x`)**: correções e polishes pequenos sobre uma base já lançada (ex.: v0.1.1).
-- **Minor (`0.x.0`)**: marco grande — conjunto novo de funções ou salto de base
-  (ex.: upgrade do upstream, build & run do jogo, substituição do Studio).
+- **Sequencial e gradativo (`0.1.x`)**: cada atualização lançada soma **uma unidade** no
+  último número — v0.1.0 → v0.1.1 → v0.1.2 … Cada marco novo e lançado é exatamente um passo.
+  É esse controle fino que mantém a evolução rastreável, sem pular números.
+- **`0.2.0` ainda não**: reservada para uma etapa bem mais adiante do crescimento gradual,
+  quando a série 0.1.x estiver consolidada — decisão futura do usuário, nunca salto automático.
 - **`1.0.0`**: somente quando o Hub estiver consolidado como ferramenta estável completa.
 - Versão **não publicada** pode continuar crescendo em código até o próximo marco;
   numera-se na hora de lançar, não a cada commit.
