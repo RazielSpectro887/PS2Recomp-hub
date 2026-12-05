@@ -76,6 +76,18 @@ Onde colar: página do fork → lateral direita em **About** → ícone de engre
 (*Edit repository details*) → colar em *Description* → *Save changes*.
 É metadado do GitHub (não vai ao código): só o usuário logado pode alterar — nunca compartilhar credenciais.
 
+## Versionamento do Hub (decisão do usuário, 05/12/2026)
+
+> Sempre que atingimos um marco grande, muda a versão — senão chegamos à "atualização 100"
+> sem termos feito quase nada.
+
+- **Patch (`0.1.x`)**: correções e polishes pequenos sobre uma base já lançada (ex.: v0.1.1).
+- **Minor (`0.x.0`)**: marco grande — conjunto novo de funções ou salto de base
+  (ex.: upgrade do upstream, build & run do jogo, substituição do Studio).
+- **`1.0.0`**: somente quando o Hub estiver consolidado como ferramenta estável completa.
+- Versão **não publicada** pode continuar crescendo em código até o próximo marco;
+  numera-se na hora de lançar, não a cada commit.
+
 ## Como atualizar quando sair uma versão nova do upstream
 
 O Hub foi construído para isso ser barato: as adições são isoladas —
