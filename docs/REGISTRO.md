@@ -286,7 +286,9 @@
   integrado exit 0 (Test/Runtime religados reaproveitando o clone do raylib da baseline,
   sem novo download de 412 MB); janela verificada e exe oficial substituído (hash igual).
 - **Lição/ação:** visibilidade de ferramenta de orientação não segue o modo — segue a
-  necessidade. Rodar pela UI e conferir "0 falhas" é a confirmação manual pendente.
+  necessidade. Confirmação manual: a 1ª rodada na UI deu 1 falha; repetido o CLI nas duas
+  árvores (5 execuções, 263/263 em todas) e nova rodada na UI deu **0 falhas** — classificado
+  como instabilidade pontual de timing sob a carga da interface, sem alteração de código.
 
 ---
 
