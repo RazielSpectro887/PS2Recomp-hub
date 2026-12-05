@@ -281,6 +281,9 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
     (ajustes lexicais) e espanhol completos; chinês simplificado completo com **fonte CJK do
     sistema mesclada ao atlas** (`msyh.ttc`/`simsun.ttc`, faixas CJK explícitas) para os glifos
     renderizarem. Códigos `pt-PT`/`es`/`zh-CN` persistidos no ini; menus em 5 idiomas.
+    Japonês (melhoria pequena na v0.1.2): tabela completa e, com o idioma ativo, a fonte
+    **Yu Gothic** é mesclada primeiro (demais idiomas seguem com YaHei/SimSun); menus em 6 idiomas,
+    com o item japonês no padrão indicativo traduzido + nativo (`Japonês (日本語)` em pt).
   - Idiomas pt-PT/es (melhoria pequena dentro da v0.1.2, 05/12/2026): overlays por chave com
     fallback pt-BR; português de Portugal e espanhol completos em menus/Settings
     (`language=pt-PT|es`). Chinês entra na medida seguinte com fonte CJK mesclada.

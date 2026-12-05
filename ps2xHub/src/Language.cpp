@@ -52,6 +52,8 @@ void LanguageManager::PopulateSpanish() {
         {"lang_ptpt", "Portugués (Portugal)"},
         {"lang_en", "English"},
         {"lang_es", "Español"},
+        {"lang_zh", "Chino Simplificado (简体中文)"},
+        {"lang_ja", "Japonés (日本語)"},
         {"m0_title", "M0 — fundamento"},
         {"m0_bullet1", "Base de PS2Recomp v0.4 fijada y compilando (4/5 objetivos; pruebas 263/263)."},
         {"m0_bullet2", "Nueva interfaz: ninguna función existente será eliminada."},
@@ -248,6 +250,7 @@ void LanguageManager::PopulateChinese() {
         {"lang_en", "英语"},
         {"lang_es", "西班牙语"},
         {"lang_zh", "简体中文"},
+        {"lang_ja", "日语（日本語）"},
         {"m0_title", "M0 — 基础"},
         {"m0_bullet1", "已锁定 PS2Recomp v0.4 基础并编译成功（4/5 个目标；测试 263/263）。"},
         {"m0_bullet2", "全新界面：不会移除任何现有功能。"},
@@ -406,6 +409,185 @@ void LanguageManager::PopulateChinese() {
     };
 }
 
+void LanguageManager::PopulateJapanese() {
+    m_ja = {
+        {"menu_file", "ファイル"},
+        {"menu_open_elf", "ELF を開く..."},
+        {"menu_save_config", "設定を保存"},
+        {"menu_exit", "終了"},
+        {"menu_help", "ヘルプ"},
+        {"menu_about", "PS2Recomp Hub について"},
+        {"menu_language", "言語"},
+        {"lang_ptbr", "ブラジルポルトガル語"},
+        {"lang_ptpt", "ポルトガル語（ポルトガル）"},
+        {"lang_en", "英語"},
+        {"lang_es", "スペイン語"},
+        {"lang_zh", "簡体字中国語"},
+        {"lang_ja", "日本語"},
+        {"m0_title", "M0 — 基盤"},
+        {"m0_bullet1", "固定された PS2Recomp v0.4 ベースをコンパイル中（4/5 ターゲット；テスト 263/263）。"},
+        {"m0_bullet2", "新しいインターフェイス：既存の機能は一切削除されません。"},
+        {"m0_bullet3", "次のステップ：コア（ELF を開く、分析、エクスプローラー、ログ）。"},
+        {"platform_line", "プラットフォーム：SDL2 + OpenGL3 + ImGui（固定された docking）| fps: %.1f"},
+        {"linked_libs", "リンク済みライブラリ：ps2_recomp_lib + ps2_analyzer_lib | clamp=%s | シンボル=%d"},
+        {"about_text",
+         "PS2Recomp Hub — PS2Recomp のデスクトップハブ：すべての機能を1つのウィンドウに。\n"
+         "目隠しを取り、道を示します：私はどこにいるのか、次は何か、何が起こったのか。"},
+        {"mode_simple", "シンプル"},
+        {"mode_advanced", "アドバンスト"},
+        {"mode_simple_tip", "シンプル：必須の手順だけです。始めるのに最適です。"},
+        {"mode_advanced_tip", "アドバンスト：すべてのコントロールを備え、詳細を理解して調整できます。"},
+        {"step_pick_game", "1. ゲーム"},
+        {"step_analyze", "2. 分析"},
+        {"step_functions", "3. 関数"},
+        {"step_adjust", "4. 設定"},
+        {"step_recompile", "5. 再コンパイル"},
+        {"pick_hint",
+         "ゲームのメインファイル（ELF、通常は SLUS_*.77）を選択してください。"
+         "このウィンドウにファイルをドラッグすることもできます。"},
+        {"pick_button", "ゲームファイルを選ぶ (.elf)"},
+        {"pick_none", "まだファイルが選択されていません。"},
+        {"pick_valid", "有効な ELF ファイルです。"},
+        {"pick_invalid", "これは有効な ELF ファイルではありません。"},
+        {"pick_size", "サイズ："},
+        {"pick_magic", "ELF シグネチャ："},
+        {"continue_btn", "分析へ進む"},
+        {"continue_tip", "続けるには有効な ELF ファイルを選んでください。"},
+        {"coming_soon", "このステップは次の段階で追加されます：%s。"},
+        {"status_pick", "次のステップ：ゲームファイルを選んでください。"},
+        {"status_ready", "ゲームの分析準備ができました。"},
+        {"locked_tip", "現在のステップを完了すると、この段階が解放されます。"},
+        {"analyze_hint",
+         "ゲームを読み取り、関数が何個あるか調べます。バックグラウンドで実行され、"
+         "完了すると概要がここに表示されます。"},
+        {"analyze_btn", "ゲームを分析"},
+        {"analyze_running", "分析中..."},
+        {"analysis_done", "分析完了：%zu 個の関数が見つかりました。"},
+        {"analysis_failed", "分析に失敗しました。理由はログを確認してください。"},
+        {"status_analyzing", "ゲームを分析中..."},
+        {"status_analysis_done", "分析完了。"},
+        {"about_credit", "RazielSpectro887 作 · PS2Recomp Hub"},
+        {"continue_functions", "関数を見る"},
+        {"functions_showing", "%zu / %zu 関数"},
+        {"analysis_first", "まず手順2でゲームを分析してください。"},
+        {"search_functions", "関数を検索..."},
+        {"strategy_label", "戦略："},
+        {"strategy_default", "再コンパイル（既定）"},
+        {"strategy_stub", "代替実装を使う (stub)"},
+        {"strategy_skip", "スキップする (skip)"},
+        {"strategy_force", "強制的に再コンパイル"},
+        {"meta_address", "アドレス："},
+        {"meta_size", "サイズ："},
+        {"meta_instructions", "命令："},
+        {"advanced_calls", "呼び出し元：%zu · 呼び出し先：%zu"},
+        {"col_function", "関数"},
+        {"col_address", "アドレス"},
+        {"col_size", "サイズ"},
+        {"adjust_hint", "コードの生成先を確認して保存してください。手順3の戦略はここに適用されます。"},
+        {"output_folder", "出力フォルダー："},
+        {"choose_folder", "フォルダーを選ぶ"},
+        {"ghidra_optional", "Ghidra マップ (CSV、任意)："},
+        {"choose_csv", "CSV を選ぶ"},
+        {"single_file", "コードを1つのファイルに生成"},
+        {"advanced_patches_title", "高度な修正："},
+        {"patch_syscalls_label", "システムコール (syscalls) を修正"},
+        {"patch_cop0_label", "COP0 命令を修正"},
+        {"patch_cache_label", "CACHE 命令を修正"},
+        {"config_saved", "設定を保存しました："},
+        {"config_failed", "設定の保存に失敗しました。"},
+        {"adjust_applied", "%zu 件の戦略が適用されます。"},
+        {"recompile_hint",
+         "次にゲームが関数ごとにネイティブ C++ コードになります。"
+         "大きなゲームでは数分かかることがあります。"},
+        {"recompile_now", "今すぐ再コンパイル"},
+        {"recompile_running", "再コンパイル中..."},
+        {"recompile_done", "再コンパイル完了：%zu ファイルを生成しました。"},
+        {"recompile_failed", "再コンパイルに失敗しました。理由はログを確認してください。"},
+        {"save_first", "再コンパイルの前に手順4で設定を保存してください。"},
+        {"open_output", "出力フォルダーを開く"},
+        {"status_recompiling", "ゲームを再コンパイル中..."},
+        {"status_recomp_done", "再コンパイル完了。"},
+        {"settings_btn", "設定"},
+        {"theme_label", "テーマ："},
+        {"theme_dark", "ダーク"},
+        {"theme_light", "ライト"},
+        {"theme_custom", "カスタム"},
+        {"accent_label", "アクセントカラー"},
+        {"font_size_label", "フォントサイズ"},
+        {"ui_scale_label", "UI スケール"},
+        {"start_maximized", "最大化して開く"},
+        {"win_width_label", "初期の幅"},
+        {"win_height_label", "初期の高さ"},
+        {"settings_close", "閉じる"},
+        {"diagnostics_title", "システム診断"},
+        {"diagnostics_run", "診断を実行"},
+        {"diagnostics_running", "実行中..."},
+        {"diagnostics_result", "診断完了：%d 件の失敗（詳細は手順2/5のログ）。"},
+        {"diagnostics_unavailable", "このビルドでは診断を利用できません。"},
+        {"tour_title", "アドバンスト モード"},
+        {"tour_intro",
+         "アドバンスト モードへようこそ。シンプル モードの機能は一切削除されていません — "
+         "ここでは詳細なコントロールも表示され、各部分を理解して調整できます："},
+        {"tour_bullet_functions",
+         "手順3：各関数の戦略を選んでください（再コンパイル、代替、スキップ、強制）。"},
+        {"tour_bullet_adjust",
+         "手順4：高度な命令修正と設定のハードウェア マップ (mmio)。"},
+        {"tour_bullet_diag", "設定：両モードで利用できる完全なシステム診断。"},
+        {"tour_bullet_help", "ヘルプ → 用語集：必要なときに各用語の短い説明を確認できます。"},
+        {"tour_got_it", "了解"},
+        {"glossary_menu", "用語集"},
+        {"strategy_tip",
+         "代替はランタイムの既製実装を使います。スキップはこの関数を再コンパイルしません。"
+         "強制は分析でスキップ推奨でも再コンパイルします。"},
+        {"patches_tip",
+         "設定の命令パッチ：再コンパイル時の syscalls、COP0、CACHE の扱いを変更します。"},
+        {"diag_tip", "PS2Recomp の13テストスイート（263テスト）を実行し、失敗をここに表示します。"},
+        {"glossary_elf", "ELF：ゲームのメインファイル（例：SLUS_212.77）。すべてここから再コンパイルされます。"},
+        {"glossary_stub", "Stub（代替）：関数を再コンパイルせず、ゲームはランタイムの同等実装を呼び出します。"},
+        {"glossary_skip", "Skip（スキップ）：関数を再コンパイルしません。開発中の切り分けに役立ちます。"},
+        {"glossary_patch", "Patch（パッチ）：設定でアドレスごとに1つの命令を置き換えます。"},
+        {"glossary_mmio", "MMIO：メモリマップド ハードウェアレジスタへのアクセス。アナライザが検出します。"},
+        {"glossary_jump", "Jump table：アナライザがゲームで検出した間接ジャンプ先の表です。"},
+        {"glossary_csv", "Ghidra CSV：Ghidra からエクスポートされた関数マップで、再コンパイル時の名前を改善します。"},
+        {"glossary_diag", "診断：アナライザ、リコンパイラ、ランタイムを検証するテストスイートです。"},
+        {"adv_config_title", "高度な設定"},
+        {"patches_title", "命令パッチ"},
+        {"mmio_title", "MMIO マップ"},
+        {"add_row", "追加"},
+        {"reload_disk", "ディスクから再読み込み"},
+        {"save_tables", "テーブルを保存"},
+        {"toml_title", "TOML エディター（生）"},
+        {"save_raw", "テキストを保存"},
+        {"copy_all", "すべてコピー"},
+        {"clear_logs", "クリア"},
+        {"jump_table_line", "0x%08x · ベースレジスタ %u · %zu エントリ"},
+        {"save_log", "ログを保存"},
+        {"log_saved", "ログを保存しました："},
+        {"jump_entry_line", "インデックス %zu -> 0x%08x"},
+        {"toml_not_saved", "まず設定を保存して（上のボタン）ファイルを編集してください。"},
+        {"toml_unsaved", "未保存の変更"},
+        {"col_value", "値"},
+        {"col_instruction", "命令"},
+        {"jump_tables_info", "検出されたジャンプテーブル：%zu"},
+        {"jump_add_table", "ジャンプテーブルを追加"},
+        {"jump_add_entry", "エントリを追加"},
+        {"col_index", "インデックス"},
+        {"col_target", "宛先"},
+        {"tab_details", "詳細"},
+        {"tab_hex", "16進数"},
+        {"tab_code", "生成コード"},
+        {"preview_not_yet", "この関数の生成コードを見るには手順5で再コンパイルしてください。"},
+        {"preview_not_found", "この関数の生成ファイルが見つかりません。"},
+        {"select_function_first", "上のリストで関数を選んでください。"},
+        {"csv_import_btn", "アナライザに適用"},
+        {"csv_imported", "CSV を関数に適用しました。"},
+        {"csv_import_failed", "CSV の適用に失敗しました。ログを確認してください。"},
+        {"csv_note", "同じファイルが手順4で保存するとき設定 (ghidra_output) に保存されます。"},
+        {"csv_none", "CSV は選択されていません（任意）。"},
+        {"csv_not_found", "ファイルが見つかりません。"},
+    };
+}
+
 void LanguageManager::Init(const std::string& settingsPath) {
     m_settingsPath = settingsPath;
 
@@ -424,6 +606,7 @@ void LanguageManager::Init(const std::string& settingsPath) {
         {"lang_ptpt", {"Português (Portugal)", "Portuguese (Portugal)"}},
         {"lang_es", {"Español", "Spanish"}},
         {"lang_zh", {"Chinês Simplificado (简体中文)", "Simplified Chinese (简体中文)"}},
+        {"lang_ja", {"Japonês (日本語)", "Japanese (日本語)"}},
         {"m0_title", {"M0 — fundação", "M0 — foundation"}},
         {"m0_bullet1",
          {"Base PS2Recomp v0.4 pinada e compilando (4/5 alvos; testes 263/263).",
@@ -683,6 +866,7 @@ void LanguageManager::Init(const std::string& settingsPath) {
     PopulateEuropeanPortuguese();
     PopulateSpanish();
     PopulateChinese();
+    PopulateJapanese();
 
     m_current = Language::PtBR;
     m_mode = UiMode::Simple;
@@ -763,6 +947,9 @@ const char* LanguageManager::Lookup(const char* key, Language language) const {
         case Language::ZhCN:
             if (const char* text = overlay(m_zhCN)) return text;
             break;
+        case Language::JaJP:
+            if (const char* text = overlay(m_ja)) return text;
+            break;
         case Language::En: {
             const auto it = m_table.find(key);
             if (it != m_table.end() && it->second[1] && it->second[1][0] != '\0') {
@@ -789,6 +976,8 @@ const char* LanguageManager::CodeOf(Language language) {
             return "es";
         case Language::ZhCN:
             return "zh-CN";
+        case Language::JaJP:
+            return "ja";
         case Language::PtBR:
         default:
             return "pt-BR";
@@ -800,6 +989,7 @@ Language LanguageManager::LanguageOfCode(const std::string& code) {
     if (code == "en") return Language::En;
     if (code == "es") return Language::Es;
     if (code == "zh-CN") return Language::ZhCN;
+    if (code == "ja" || code == "ja-JP") return Language::JaJP;
     return Language::PtBR;
 }
 

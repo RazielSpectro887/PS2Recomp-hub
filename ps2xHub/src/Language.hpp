@@ -17,7 +17,8 @@ enum class Language {
     PtPT,
     En,
     Es,
-    ZhCN,  // menu chega junto com a fonte CJK (medida seguinte)
+    ZhCN,
+    JaJP,
 };
 
 // Modo da interface: Simples (padrão, intuitivo) ou Avançado (superconjunto explicado).
@@ -71,6 +72,7 @@ private:
     void PopulateEuropeanPortuguese();
     void PopulateSpanish();
     void PopulateChinese();
+    void PopulateJapanese();
     void Save() const;
     const char* Lookup(const char* key, Language language) const;
     static const char* CodeOf(Language language);
@@ -93,6 +95,7 @@ private:
     std::map<std::string, std::string> m_ptPT;
     std::map<std::string, std::string> m_es;
     std::map<std::string, std::string> m_zhCN;
+    std::map<std::string, std::string> m_ja;
 };
 
 LanguageManager& Lang();

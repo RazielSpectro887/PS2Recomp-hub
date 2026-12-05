@@ -1580,17 +1580,17 @@ void DrawSettingsWindow(HubUiState& state) {
     }
 
     ImGui::Text("%s", lang.Tr("menu_language"));
-    const ps2xhub::Language kLanguages[5] = {ps2xhub::Language::PtBR, ps2xhub::Language::PtPT,
+    const ps2xhub::Language kLanguages[6] = {ps2xhub::Language::PtBR, ps2xhub::Language::PtPT,
                                              ps2xhub::Language::En, ps2xhub::Language::Es,
-                                             ps2xhub::Language::ZhCN};
-    const char* langOptions[5] = {"Português (Brasil)", "Português (Portugal)", "English",
-                                  "Español", lang.Tr("lang_zh")};
+                                             ps2xhub::Language::ZhCN, ps2xhub::Language::JaJP};
+    const char* langOptions[6] = {"Português (Brasil)", "Português (Portugal)", "English",
+                                  "Español", lang.Tr("lang_zh"), lang.Tr("lang_ja")};
     int langChoice = 0;
-    for (int i = 0; i < 5; ++i) {
+    for (int i = 0; i < 6; ++i) {
         if (lang.Current() == kLanguages[i]) langChoice = i;
     }
     ImGui::SetNextItemWidth(320);
-    if (ImGui::Combo("##Language", &langChoice, langOptions, 5)) {
+    if (ImGui::Combo("##Language", &langChoice, langOptions, 6)) {
         lang.Set(kLanguages[langChoice]);
     }
 
@@ -1846,13 +1846,16 @@ void DrawMainWindow(HubUiState& state, float fps) {
                 {ps2xhub::Language::En, "English"},
                 {ps2xhub::Language::Es, "Español"},
                 {ps2xhub::Language::ZhCN, "简体中文"},
+                {ps2xhub::Language::JaJP, "日本語"},
             };
             for (const LangOption& option : options) {
                 // Chinês mostra o indicativo traduzido + nativo (como em pt: "Chinês Simplificado
                 // (简体中文)"); os demais nomes são fixos na forma nativa.
-                const char* label = option.language == ps2xhub::Language::ZhCN
-                                        ? lang.Tr("lang_zh")
-                                        : option.nativeName;
+                const char* label =
+                    (option.language == ps2xhub::Language::ZhCN ||
+                     option.language == ps2xhub::Language::JaJP)
+                        ? lang.Tr(option.language == ps2xhub::Language::ZhCN ? "lang_zh" : "lang_ja")
+                        : option.nativeName;
                 if (ImGui::MenuItem(label, nullptr, lang.Current() == option.language)) {
                     lang.Set(option.language);
                 }
@@ -1971,8 +1974,14 @@ void LoadHubFonts(ImGuiIO& io, const std::string& basePath) {
     // Sem isto, o chinês viraria caixas vazias — tradução sem glifo é teatro.
     static const ImWchar kCjkRanges[] = {0x4E00, 0x9FFF, 0x3400, 0x4DBF, 0x3000, 0x30FF,
                                          0xFF00, 0xFFEF, 0xFF65, 0xFF9F, 0};
-    const char* candidates[] = {"C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\simsun.ttc"};
-    for (const char* path : candidates) {
+    const char* candidatesJa[] = {"C:\\Windows\\Fonts\\YuGothR.ttc",
+                                  "C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\simsun.ttc"};
+    const char* candidatesZh[] = {"C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\simsun.ttc",
+                                  "C:\\Windows\\Fonts\\YuGothR.ttc"};
+    const bool japanese = ps2xhub::Lang().Current() == ps2xhub::Language::JaJP;
+    const char* const* candidates = japanese ? candidatesJa : candidatesZh;
+    for (int ci = 0; ci < 3; ++ci) {
+        const char* path = candidates[ci];
         std::error_code ec;
         if (!std::filesystem::exists(path, ec)) continue;
         ImFontConfig cfg{};

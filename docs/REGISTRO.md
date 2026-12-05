@@ -530,6 +530,18 @@
   correção da entrada `lang_zh` da tabela chinesa, que uma edição cruzada havia trocado pelo
   texto em espanhol (visto na captura do usuário).
 
+### 🟢 Japonês (melhoria pequena na v0.1.2) (05/12/2026)
+- **Tipo:** 🟢 acerto
+- **Contexto:** decisão do usuário — japonês segue o **mesmo padrão do chinês** (indicativo
+  traduzido no idioma atual + nativo, ex.: `Japonês (日本語)`); coreano fica como próxima
+  melhoria pequena no mesmo padrão, e "mandarim" já é a escrita do nosso `zh-CN` atual
+  (variante tradicional só se um dia houver demanda registrada).
+- **Evidência:** overlay ja completo sobre a base pt-BR/en; com o idioma japonês ativo a fonte
+  **Yu Gothic** é mesclada primeiro (depois YaHei/SimSun), faixas CJK já incluíam kana (30xx);
+  build exit 0 e captura de tela em japonês conferida (kanji+kana legíveis, sem tofu).
+- **Lição/ação:** padrão de idioma não-latino fechado em dois casos (zh/ja): indicativo+nativo
+  no menu, fonte CJK do sistema mesclada, fallback pt-BR por chave.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
