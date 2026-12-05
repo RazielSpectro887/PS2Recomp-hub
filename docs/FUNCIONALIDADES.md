@@ -265,6 +265,10 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
   - F4f (05/12/2026): painel de logs ganha **Copiar tudo** e **Limpar**; jump tables ganham
     listagem somente leitura (endereço/registrador base/entradas) no Passo 4 Avançado,
     a partir do config carregado.
+  - F6b (05/12/2026): versão carimbada **0.1.1**; pacote estático reconstruído pelo script
+    (7,36 MB com as duas fontes), verificado abrindo da pasta isolada e zipado
+    (**3.202.390 bytes**); pasta/zip da 0.1.0 aposentados. Tag `v0.1.1` enviada — o upload
+    do novo Release é ação manual do usuário.
   - F6a polish (05/12/2026): logs com **Salvar** (`hub_log.txt` ao lado do exe), jump tables
     com **entradas detalhadas** (índice → destino) além do resumo, e **seleção de fonte**
     (`Font_1.ttf`/`Font_2.ttf`, persistida e copiadas no pós-build e no pacote).

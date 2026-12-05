@@ -465,6 +465,28 @@
   e conferir as entradas das jump tables no Passo 4 Avançado. A v0.1.1 só é etiquetada quando
   o pacote final for remontado pelo script com este código.
 
+### 🟣 Objetivo permanente: paridade total explicada (05/12/2026)
+- **Tipo:** 🟣 decisão do usuário
+- **Regra:** continuar descobrindo o que existe no projeto original e implementando na
+  interface até **todas** as funções serem reconhecidas na nova interface — nada do projeto
+  original escondido. Cada função exposta é explicada (modo, tooltip, glossário) de forma
+  que outras pessoas consigam recompilar jogos de PS2 no primeiro contato.
+- **Métrica:** inventário em `docs/FUNCIONALIDADES.md` sem item "oculto/sem acesso";
+  lacunas conhecidas são registradas como pendência nomeada (ex.: edição de jump tables),
+  nunca como silêncio.
+
+### 🟢 F6b pacote v0.1.1 gerado e etiquetado (05/12/2026)
+- **Tipo:** 🟢 acerto
+- **Contexto:** primeiro patch pós-lançamento — polish F6a (log salvável, jump tables detalhadas,
+  fonte selecionável) embalado como v0.1.1 pelo script reproduzível, sem declarar tarefa manual completa.
+- **Evidência:** script exit 0 de ponta a ponta (configure 610,8 s reaproveitando clones da
+  baseline, build serial exit 0, gate dumpbin sem MSVC, pacote 7,36 MB, árvore temporária apagada);
+  abertura maximizada verificada da pasta isolada; zip de 3.202.390 bytes copiado para Downloads;
+  pasta/zip da v0.1.0 aposentados; exe oficial substituído pela build estática verificada.
+- **Lição/ação:** patch só vira Release depois do teste manual do fluxo completo a partir do
+  pacote baixado — a tag `v0.1.1` aponta o código exato do zip, então qualquer correção pós-teste
+  manual será `v0.1.2`, nunca regravo em silêncio.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
