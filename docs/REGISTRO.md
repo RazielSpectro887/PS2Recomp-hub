@@ -243,6 +243,16 @@
 - **Lição/ação:** nunca declarar verificado com base em exe antigo — conferir exit do build
   + horário/tamanho do binário (o erro `ImClamp` quase gerou um falso verde assim).
 
+### 🟣 Decisão: a interface só expõe o que o PS2Recomp já faz (05/12/2026)
+- **Tipo:** 🟣 decisão reafirmada pelo usuário
+- **Regra:** o Hub **não inventa função nem semântica nova**. Cada ação da interface chama a
+  API que já existe no upstream — analisar usa `ElfAnalyzer`, salvar usa `ConfigManager`,
+  recompilar usa `PS2Recompiler`, diagnostics usa o `ps2_test_lib`. O que criamos é só a
+  camada de apresentação: passos guiados, traduções, captura de log e organização em modos.
+- **Consequência prática:** se um dado não é exposto por uma API, usamos outra API pública
+  existente (ex.: `ElfParser`) em vez de inventar comportamento novo nas bibliotecas.
+  Saídas geradas pela UI são as mesmas que os CLIs produziriam com o mesmo `config.toml`.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

@@ -8,6 +8,7 @@
 #include "imgui_impl_sdl2.h"
 
 #include "Language.hpp"
+#include "Version.hpp"
 
 #include <SDL.h>
 #include <SDL_opengl.h>
@@ -890,6 +891,8 @@ void DrawMainWindow(HubUiState& state, float fps) {
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::TextWrapped("%s", lang.Tr("about_text"));
+        ImGui::TextDisabled("PS2Recomp Hub v%s · base PS2Recomp %s", ps2xhub::kHubVersion,
+                            ps2xhub::kBaseVersion);
         ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr("about_credit"));
     }
     ImGui::EndChild();
@@ -912,10 +915,15 @@ void DrawMainWindow(HubUiState& state, float fps) {
     ImGui::TextUnformatted(statusText);
     ImGui::SameLine();
     const char* credit = lang.Tr("about_credit");
+    char versionText[64];
+    std::snprintf(versionText, sizeof(versionText), "v%s", ps2xhub::kHubVersion);
+    const float versionWidth = ImGui::CalcTextSize(versionText).x;
     const float creditWidth = ImGui::CalcTextSize(credit).x;
     const float fpsWidth = 110.0f;
-    ImGui::SetCursorPosX(ImGui::GetWindowWidth() - creditWidth - fpsWidth - 12.0f);
+    ImGui::SetCursorPosX(ImGui::GetWindowWidth() - creditWidth - versionWidth - fpsWidth - 24.0f);
     ImGui::TextDisabled("%s", credit);
+    ImGui::SameLine();
+    ImGui::TextDisabled("%s", versionText);
     ImGui::SameLine();
     ImGui::SetCursorPosX(ImGui::GetWindowWidth() - fpsWidth);
     ImGui::TextDisabled("%.1f fps", fps);

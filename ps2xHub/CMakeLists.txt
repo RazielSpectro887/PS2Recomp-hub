@@ -1,7 +1,7 @@
 # PS2Recomp Hub — interface gráfica (módulo isolado, spike M0)
 # Copyright (C) 2026 RazielSpectro887. Licença GPL-3.0. Baseado no PS2Recomp (ran-j).
 cmake_minimum_required(VERSION 3.21)
-project(ps2xHub VERSION 0.1.0 LANGUAGES C CXX)
+project(ps2xHub VERSION 0.0.1 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -50,7 +50,14 @@ target_include_directories(hub_imgui PUBLIC
 )
 target_link_libraries(hub_imgui PUBLIC SDL2::SDL2 OpenGL::GL)
 
+configure_file(
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/Version.hpp.in"
+    "${CMAKE_CURRENT_BINARY_DIR}/generated/Version.hpp"
+    @ONLY
+)
+
 add_executable(ps2xHub src/main.cpp src/Language.cpp)
+target_include_directories(ps2xHub PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(ps2xHub PRIVATE hub_imgui SDL2::SDL2 OpenGL::GL)
 
 # Quando integrado à raiz do PS2Recomp, prova o link com as bibliotecas do núcleo.

@@ -1,0 +1,12 @@
+#pragma once
+
+// Gerado pelo CMake a partir de Version.hpp.in (fonte única: project(ps2xHub VERSION ...)).
+#define PS2X_HUB_VERSION "@PROJECT_VERSION@"
+
+namespace ps2xhub {
+
+inline constexpr const char* kHubVersion = PS2X_HUB_VERSION;
+// Versão da base upstream sobre a qual este Hub foi construído (pin atual).
+inline constexpr const char* kBaseVersion = "v0.4";
+
+}  // namespace ps2xhub

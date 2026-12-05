@@ -207,8 +207,9 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         comportamento do próprio `ConfigManager` upstream.
       - **F3b recompilação (05/12/2026):** Passo 5 roda `PS2Recompiler` em thread com o config
         salvo (exige salvar antes), logs ao vivo com teto de memória no histórico, resultado com
-        contagem de `.cpp` gerados e botão para abrir a pasta de saída. Cópia para o local
-        oficial pendente enquanto o exe estiver aberto em teste.
+        contagem de `.cpp` gerados e botão para abrir a pasta de saída. Cópia oficial concluída.
+        Indicador de versão semântica do Hub (**v0.0.1**, fonte única no CMake via
+        `Version.hpp.in`) + base `v0.4` exibidos no Sobre e na barra de status.
 - [ ] F2 — abrir ELF → analisar → Explorer/Inspector/Logs.
 - [ ] F3 — config/stubs/skip/patches/CSV/preview/recompilar.
 - [ ] F4 — diagnostics completo, settings, PT-BR.
