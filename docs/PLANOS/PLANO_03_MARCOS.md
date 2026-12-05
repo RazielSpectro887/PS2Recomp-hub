@@ -1,0 +1,45 @@
+# PLANO 03 — Marcos por versão (funções do original, uma unidade por lançamento)
+
+| Campo | Valor |
+|---|---|
+| Regra | Subir **uma unidade** por atualização lançada: v0.1.0 → v0.1.1 → v0.1.2 … (decisão do usuário) |
+| Critério de cada marco | Função(ões) do PS2Recomp original acessível(is) na interface, explicada(s) e verificada(s) |
+| Status | **proposta para aprovação/ajuste de ordem pelo usuário** |
+
+---
+
+## Já lançado
+
+| Versão | Marco entregue |
+|---|---|
+| **v0.1.0** | Fluxo completo: escolher ELF → analisar → funções/estratégias → ajustes/salvar → recompilar; CSV no config; diagnósticos (13 suítes); Settings/idiomas; Hex + preview; pacote estático no Release público. |
+
+## Próximos marcos (ordem proposta — usuário ajusta a prioridade)
+
+| Versão | Marco (função do original) | Pronto quando |
+|---|---|---|
+| **v0.1.1** | Polish de paridade: salvar log em arquivo, jump tables detalhadas, seleção de fonte Font_1/Font_2 + arte oficial no README/pacote | Pacote já gerado e verificado; falta o upload do Release pelo usuário |
+| **v0.1.2** | **Editar jump tables**: endereço, registrador base e entradas (adicionar/remover/editar) com salvar via `ConfigManager`, preservando o restante do config | Tabela editável no Passo 4 Avançado salva e relê os mesmos valores; smoke com config real |
+| **v0.1.3** | **CSV do Ghidra completo**: lista de múltiplos CSVs nas Configurações (adicionar/remover/aplicar), status por arquivo; regra explícita do que vai para o `ghidra_output` | Lista persiste na sessão, aplicar renomeia na lista do Passo 3, config salvo coerente |
+| **v0.1.4** | **Editor TOML com destaque**: editor do Passo 4 Avançado destacado + validação de parse antes de salvar (reusa o componente do Studio, com versão pinada) | Abrir/salvar config existente sem perder campos; erro de sintaxe destacado na tela |
+| **v0.1.5** | **Build & Run do jogo gerado**: botão que configura/compila o projeto gerado via subprocesso e abre o runner com o ELF — sem embutir o runtime no Hub | Do config salvo até a janela do jogo, com log e erro traduzido se a compilação falhar |
+| **v0.1.6** | **Upgrade da base upstream**: rebase da branch `hub` para a tag/main nova do ran-j (inventário refeito antes, regressão completa depois) | Build + `ps2x_tests` verdes na base nova; Hub recompilado e retestado ponta a ponta |
+| **v0.1.7** | **CI do fork**: GitHub Actions compilando o Hub (e o pacote) a cada push na branch `hub` | Run verde no fork; falha de build aparece antes do merge manual |
+
+## Depois da escada atual (sem número ainda)
+
+- Substituição do `ps2xStudio` (protocolo do PLANO_02 §8: paridade total + aceite do usuário);
+- Novas línguas além de pt-BR/en (tabela de tradução pronta para receber colunas);
+- Hex editável, fontes customizadas do usuário, temas além dos atuais — só entram como marco
+  nomeado numa versão futura, nunca como mudança solta sem número.
+
+## Regras da escada
+
+1. **Uma unidade por lançamento**: nada de pular da v0.1.1 para a v0.1.5 num salto só.
+2. **Marco nomeado antes de codar**: a versão só é carimbada quando o critério da linha acima for
+   verificável (build/janela/teste manual registrados no `REGISTRO.md`).
+3. **Não lançou, não consumiu número**: trabalho em andamento acumula sob a próxima versão;
+   se o escopo mudar, a escada se reordena antes do carimbo.
+4. **Função do original nunca some**: se um marco esbarrar em limitação do upstream
+   (ex.: config só aceita um `ghidra_output`), a limitação é documentada na tela e no registro,
+   não escondida atrás de uma promessa.
