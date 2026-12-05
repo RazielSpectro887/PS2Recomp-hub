@@ -437,6 +437,18 @@
 - **Lição/ação:** arte de divulgação boa conta a proposta em 2 segundos — antes/depois fala mais
   que engrenagem sozinha.
 
+### 🟢 Release v0.1.0 publicada no fork (05/12/2026)
+- **Tipo:** 🟢 acerto
+- **Evidência:** API do GitHub confirma release pública (não rascunho, não prerelease) da tag
+  `v0.1.0` em `RazielSpectro887/PS2Recomp-hub`, asset `PS2RecompHub-v0.1.0-win64.zip`
+  (3.003.720 bytes, sha256:07150f8c…), título "PS2Recomp Hub v0.1.0." e corpo com as notas
+  bilíngues preparadas. Descrição do About também aplicada ("Fork of PS2Recomp adding
+  PS2Recomp Hub — … By RazielSpectro887."). Tópicos do repo ainda vazios (opcional).
+- **Lição/ação:** o ciclo completo fechou — código (branch `hub`), pacote estático reproduzível
+  e arte oficial públicos. Próximos consumos naturais: teste do fluxo completo a partir do zip
+  baixado em pasta limpa e, se fizer sentido, branch padrão do fork = `hub` para a visita cair
+  direto na apresentação do Hub.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
