@@ -413,6 +413,18 @@
 - **Lição/ação:** tag `v0.1.0` aponta o commit exato do pacote; qualquer correção pós-teste
   manual gera `v0.1.1` — nunca se regrava uma tag publicada em silêncio.
 
+### 🔴→🟢 Artes de divulgação via código após falha do gerador (05/12/2026)
+- **Tipo:** 🔴 falha de serviço externo; 🟢 contorno original em código
+- **Contexto:** pedidas 3 artes ao gerador de imagens — os 3 jobs foram recusados com
+  `Invalid credential` (o único modelo de imagem do provedor é o que falhou; nenhuma
+  alternativa de provedor próprio existe para trocar sem nova credencial).
+- **Correção:** artes desenhadas em código (`scripts/gerar-artes.py`, Pillow, semente fixa) em
+  `assets/divulgacao/`: banner amplo com título/versão, capa de release e minimalista —
+  celeiro em circuitos + engrenagens na paleta azul-petróleo/ciano do Avançado, texto correto
+  inclusive acentos, zero sprite/logo de terceiros. Conferência visual das três aprovada.
+- **Lição/ação:** arte de divulgação não pode depender de serviço com credencial alheia;
+  gerador versionado no repo reproduz as imagens (e permite ajustar) a qualquer momento.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
