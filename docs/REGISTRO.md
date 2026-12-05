@@ -288,7 +288,9 @@
 - **Lição/ação:** visibilidade de ferramenta de orientação não segue o modo — segue a
   necessidade. Confirmação manual: a 1ª rodada na UI deu 1 falha; repetido o CLI nas duas
   árvores (5 execuções, 263/263 em todas) e nova rodada na UI deu **0 falhas** — classificado
-  como instabilidade pontual de timing sob a carga da interface, sem alteração de código.
+  como falha pontual **não isolada** (hipóteses: race/flake de timing do próprio teste ou
+  estado de primeira execução; a UI estava ociosa, sem jobs rodando), sem alteração de código.
+  A captura do nome do teste falho entra na próxima medida para uma reocorrência ser identificável.
 
 ---
 
