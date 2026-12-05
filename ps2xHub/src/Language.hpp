@@ -70,6 +70,7 @@ public:
 private:
     void PopulateEuropeanPortuguese();
     void PopulateSpanish();
+    void PopulateChinese();
     void Save() const;
     const char* Lookup(const char* key, Language language) const;
     static const char* CodeOf(Language language);

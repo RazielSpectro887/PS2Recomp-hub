@@ -512,6 +512,17 @@
 - **Lição/ação:** chinês é a medida seguinte **com fonte CJK mesclada** — sem glifo, tradução é teatro.
   Cópia oficial desta etapa pendente de fechar a janela em uso.
 
+### 🟢 Chinês simplificado com fonte CJK mesclada (05/12/2026)
+- **Tipo:** 🟢 acerto (melhoria pequena na v0.1.2, sem unidade própria)
+- **Contexto:** pedido do usuário — mais idiomas antes de novas funções; e a regra de que
+  tradução sem glifo é teatro: chinês exigiu fonte, não só tabela.
+- **Evidência:** overlay zh-CN completo (todas as chaves, formatos `%zu/%s/%d` preservados);
+  `LoadHubFonts` carrega a fonte escolhida e **mescla** a CJK do Windows
+  (`msyh.ttc`/`simsun.ttc`, faixas CJK explícitas no atlas) na inicialização e na reconstrução
+  por troca de fonte/tamanho; build exit 0 e janela maximizada com `language=zh-CN` semeado.
+- **Lição/ação:** confirmação visual dos glifos é manual do usuário (alternar para 简体中文).
+  Idioma novo daqui pra frente = overlay + (se preciso) faixa de glifos — a estrutura já suporta.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

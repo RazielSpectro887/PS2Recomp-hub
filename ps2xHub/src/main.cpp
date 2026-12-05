@@ -1580,16 +1580,17 @@ void DrawSettingsWindow(HubUiState& state) {
     }
 
     ImGui::Text("%s", lang.Tr("menu_language"));
-    const ps2xhub::Language kLanguages[4] = {ps2xhub::Language::PtBR, ps2xhub::Language::PtPT,
-                                             ps2xhub::Language::En, ps2xhub::Language::Es};
-    const char* langOptions[4] = {lang.Tr("lang_ptbr"), lang.Tr("lang_ptpt"), lang.Tr("lang_en"),
-                                  lang.Tr("lang_es")};
+    const ps2xhub::Language kLanguages[5] = {ps2xhub::Language::PtBR, ps2xhub::Language::PtPT,
+                                             ps2xhub::Language::En, ps2xhub::Language::Es,
+                                             ps2xhub::Language::ZhCN};
+    const char* langOptions[5] = {lang.Tr("lang_ptbr"), lang.Tr("lang_ptpt"), lang.Tr("lang_en"),
+                                  lang.Tr("lang_es"), lang.Tr("lang_zh")};
     int langChoice = 0;
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 5; ++i) {
         if (lang.Current() == kLanguages[i]) langChoice = i;
     }
     ImGui::SetNextItemWidth(320);
-    if (ImGui::Combo("##Language", &langChoice, langOptions, 4)) {
+    if (ImGui::Combo("##Language", &langChoice, langOptions, 5)) {
         lang.Set(kLanguages[langChoice]);
     }
 
@@ -1843,6 +1844,7 @@ void DrawMainWindow(HubUiState& state, float fps) {
                 {ps2xhub::Language::PtPT, "lang_ptpt"},
                 {ps2xhub::Language::En, "lang_en"},
                 {ps2xhub::Language::Es, "lang_es"},
+                {ps2xhub::Language::ZhCN, "lang_zh"},
             };
             for (const LangOption& option : options) {
                 if (ImGui::MenuItem(lang.Tr(option.key), nullptr,
@@ -1950,6 +1952,35 @@ void DrawMainWindow(HubUiState& state, float fps) {
 
 }  // namespace
 
+namespace {
+
+void LoadHubFonts(ImGuiIO& io, const std::string& basePath) {
+    ImFont* primary = nullptr;
+    if (!basePath.empty()) {
+        primary = io.Fonts->AddFontFromFileTTF((basePath + ps2xhub::Lang().FontFile()).c_str(),
+                                               ps2xhub::Lang().FontSize());
+    }
+    if (!primary) io.Fonts->AddFontDefault();
+
+    // Mescla fonte CJK do sistema (Microsoft YaHei/SimSun) para os glifos do chinês.
+    // Sem isto, o chinês viraria caixas vazias — tradução sem glifo é teatro.
+    static const ImWchar kCjkRanges[] = {0x4E00, 0x9FFF, 0x3400, 0x4DBF, 0x3000, 0x30FF,
+                                         0xFF00, 0xFFEF, 0xFF65, 0xFF9F, 0};
+    const char* candidates[] = {"C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\simsun.ttc"};
+    for (const char* path : candidates) {
+        std::error_code ec;
+        if (!std::filesystem::exists(path, ec)) continue;
+        ImFontConfig cfg{};
+        cfg.MergeMode = true;
+        cfg.PixelSnapH = true;
+        if (io.Fonts->AddFontFromFileTTF(path, ps2xhub::Lang().FontSize(), &cfg, kCjkRanges)) {
+            break;
+        }
+    }
+}
+
+}  // namespace
+
 int main(int argc, char** argv) {
     (void)argc;
     (void)argv;
@@ -2014,11 +2045,7 @@ int main(int argc, char** argv) {
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     io.IniFilename = nullptr;
 
-    if (!basePath.empty()) {
-        ImFont* font = io.Fonts->AddFontFromFileTTF(
-            (basePath + ps2xhub::Lang().FontFile()).c_str(), ps2xhub::Lang().FontSize());
-        if (!font) io.Fonts->AddFontDefault();
-    }
+    LoadHubFonts(io, basePath);
     io.FontGlobalScale = ps2xhub::Lang().UiScale();
 
     ApplyTheme();
@@ -2057,12 +2084,7 @@ int main(int argc, char** argv) {
         if (state.fontRebuildPending) {
             state.fontRebuildPending = false;
             io.Fonts->Clear();
-            ImFont* font = nullptr;
-            if (!basePath.empty()) {
-                font = io.Fonts->AddFontFromFileTTF((basePath + ps2xhub::Lang().FontFile()).c_str(),
-                                                   ps2xhub::Lang().FontSize());
-            }
-            if (!font) io.Fonts->AddFontDefault();
+            LoadHubFonts(io, basePath);
             io.Fonts->Build();
         }
 

@@ -276,6 +276,11 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
   - F6a polish (05/12/2026): logs com **Salvar** (`hub_log.txt` ao lado do exe), jump tables
     com **entradas detalhadas** (índice → destino) além do resumo, e **seleção de fonte**
     (`Font_1.ttf`/`Font_2.ttf`, persistida e copiadas no pós-build e no pacote).
+  - Idiomas pt-PT/es/zh-CN (melhorias pequenas dentro da v0.1.2, 05/12/2026): gerenciador
+    generalizado para N idiomas com overlays por chave e fallback pt-BR; português de Portugal
+    (ajustes lexicais) e espanhol completos; chinês simplificado completo com **fonte CJK do
+    sistema mesclada ao atlas** (`msyh.ttc`/`simsun.ttc`, faixas CJK explícitas) para os glifos
+    renderizarem. Códigos `pt-PT`/`es`/`zh-CN` persistidos no ini; menus em 5 idiomas.
   - Idiomas pt-PT/es (melhoria pequena dentro da v0.1.2, 05/12/2026): overlays por chave com
     fallback pt-BR; português de Portugal e espanhol completos em menus/Settings
     (`language=pt-PT|es`). Chinês entra na medida seguinte com fonte CJK mesclada.
