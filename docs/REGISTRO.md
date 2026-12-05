@@ -304,6 +304,16 @@
 - **Lição/ação:** após editar função longa com blocos try/catch, reler o trecho inteiro antes
   de compilar; e falha sem nome não se explica — se captura.
 
+### 🟢 Tutorial do modo Avançado (05/12/2026)
+- **Tipo:** 🟢 acerto
+- **Contexto:** decisão do usuário — quem abre o Avançado pela primeira vez não pode se perder;
+  e o princípio maior: simples na superfície, explicativo sob demanda, para entender em minutos.
+- **Evidência:** build exit 0; boas-vindas na primeira ativação (e na abertura se já estiver em
+  Avançado sem ter visto), botão Entendi persiste `advancedTour=1`; tooltips em estratégia,
+  patches e diagnóstico; Glossário acessível no menu Ajuda. Janela maximizada verificada e
+  exe oficial substituído (hash igual).
+- **Lição/ação:** confirmação visual (abrir o Avançado e ver a boas-vindas) é manual do usuário.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

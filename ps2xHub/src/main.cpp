@@ -138,6 +138,8 @@ struct HubUiState {
     ElfInfo elf;
 
     bool showSettings = false;
+    bool showGlossary = false;
+    bool showAdvancedWelcome = false;
     bool fontRebuildPending = false;
 
     // Lista de funções (F2b2)
@@ -471,7 +473,7 @@ bool PickFolder(std::string& outPath) {
 const char* kStepKeys[5] = {"step_pick_game", "step_analyze", "step_functions", "step_adjust",
                             "step_recompile"};
 
-void DrawModeToggle() {
+void DrawModeToggle(HubUiState& state) {
     auto& lang = ps2xhub::Lang();
     const ImVec4 accent(0.20f, 0.50f, 0.85f, 1.0f);
 
@@ -484,7 +486,10 @@ void DrawModeToggle() {
     ImGui::SameLine();
     const bool advancedSelected = lang.IsAdvanced();
     if (advancedSelected) ImGui::PushStyleColor(ImGuiCol_Button, accent);
-    if (ImGui::Button(lang.Tr("mode_advanced"))) lang.SetMode(ps2xhub::UiMode::Advanced);
+    if (ImGui::Button(lang.Tr("mode_advanced"))) {
+        lang.SetMode(ps2xhub::UiMode::Advanced);
+        if (!lang.AdvancedTourSeen()) state.showAdvancedWelcome = true;
+    }
     if (advancedSelected) ImGui::PopStyleColor();
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", lang.Tr("mode_advanced_tip"));
 }
@@ -828,6 +833,9 @@ void DrawStepFunctions(HubUiState& state) {
         if (ImGui::Combo("##Strategy", &choice, options, 4)) {
             state.overrides[func.name] = static_cast<OverrideStatus>(choice);
         }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", lang.Tr("strategy_tip"));
+        }
         ImGui::Spacing();
         ImGui::Text("%s 0x%08x", lang.Tr("meta_address"), func.start);
         ImGui::Text("%s %u bytes", lang.Tr("meta_size"), func.end - func.start);
@@ -889,6 +897,9 @@ void DrawStepAdjust(HubUiState& state) {
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Text("%s", lang.Tr("advanced_patches_title"));
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", lang.Tr("patches_tip"));
+        }
         ImGui::Checkbox(lang.Tr("patch_syscalls_label"), &state.patchSyscalls);
         ImGui::Checkbox(lang.Tr("patch_cop0_label"), &state.patchCop0);
         ImGui::Checkbox(lang.Tr("patch_cache_label"), &state.patchCache);
@@ -1046,6 +1057,9 @@ void DrawSettingsWindow(HubUiState& state) {
                           ImVec2(220, 34))) {
             StartDiagnostics(state);
         }
+        if (ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", lang.Tr("diag_tip"));
+        }
         if (diagRunning) ImGui::EndDisabled();
         if (diagStatus == static_cast<int>(AnalysisStatus::Done)) {
             ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), lang.Tr("diagnostics_result"),
@@ -1075,6 +1089,49 @@ void DrawSettingsWindow(HubUiState& state) {
         state.showSettings = false;
     }
 
+    ImGui::End();
+}
+
+void DrawAdvancedWelcome(HubUiState& state) {
+    if (!state.showAdvancedWelcome) return;
+    auto& lang = ps2xhub::Lang();
+
+    ImGui::SetNextWindowSize(ImVec2(600, 380), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin(lang.Tr("tour_title"), &state.showAdvancedWelcome)) {
+        ImGui::End();
+        return;
+    }
+    ImGui::TextWrapped("%s", lang.Tr("tour_intro"));
+    ImGui::Spacing();
+    ImGui::BulletText("%s", lang.Tr("tour_bullet_functions"));
+    ImGui::BulletText("%s", lang.Tr("tour_bullet_adjust"));
+    ImGui::BulletText("%s", lang.Tr("tour_bullet_diag"));
+    ImGui::BulletText("%s", lang.Tr("tour_bullet_help"));
+    ImGui::Spacing();
+    ImGui::Separator();
+    if (ImGui::Button(lang.Tr("tour_got_it"), ImVec2(160, 34))) {
+        state.showAdvancedWelcome = false;
+        lang.MarkAdvancedTourSeen();
+    }
+    ImGui::End();
+}
+
+void DrawGlossaryWindow(HubUiState& state) {
+    if (!state.showGlossary) return;
+    auto& lang = ps2xhub::Lang();
+
+    ImGui::SetNextWindowSize(ImVec2(640, 480), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin(lang.Tr("glossary_menu"), &state.showGlossary)) {
+        ImGui::End();
+        return;
+    }
+    const char* keys[] = {"glossary_elf",     "glossary_stub",  "glossary_skip",
+                          "glossary_patch",   "glossary_mmio",  "glossary_jump",
+                          "glossary_csv",     "glossary_diag"};
+    for (const char* key : keys) {
+        ImGui::TextWrapped("%s", lang.Tr(key));
+        ImGui::Spacing();
+    }
     ImGui::End();
 }
 
@@ -1112,6 +1169,7 @@ void DrawMainWindow(HubUiState& state, float fps) {
         }
         if (ImGui::BeginMenu(lang.Tr("menu_help"))) {
             ImGui::MenuItem(lang.Tr("menu_about"), nullptr, &state.showAbout);
+            ImGui::MenuItem(lang.Tr("glossary_menu"), nullptr, &state.showGlossary);
             ImGui::EndMenu();
         }
 
@@ -1123,7 +1181,7 @@ void DrawMainWindow(HubUiState& state, float fps) {
             state.showSettings = true;
         }
         ImGui::SetCursorPosX(ImGui::GetWindowWidth() - toggleWidth - 8.0f);
-        DrawModeToggle();
+        DrawModeToggle(state);
         ImGui::EndMenuBar();
     }
 
@@ -1164,6 +1222,8 @@ void DrawMainWindow(HubUiState& state, float fps) {
     ImGui::EndChild();
 
     DrawSettingsWindow(state);
+    DrawAdvancedWelcome(state);
+    DrawGlossaryWindow(state);
 
     ImGui::BeginChild("StatusBar", ImVec2(0, footerHeight), true);
     const int statusCode = state.analysisStatus.load();
@@ -1279,6 +1339,8 @@ int main(int argc, char** argv) {
     ImGui_ImplOpenGL3_Init("#version 130");
 
     HubUiState state;
+    state.showAdvancedWelcome =
+        ps2xhub::Lang().IsAdvanced() && !ps2xhub::Lang().AdvancedTourSeen();
     state.configPath = basePath + "config.toml";
     if (!basePath.empty()) {
         std::snprintf(state.outputBuffer, sizeof(state.outputBuffer), "%soutput", basePath.c_str());

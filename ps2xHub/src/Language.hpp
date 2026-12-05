@@ -41,6 +41,8 @@ public:
     UiMode Mode() const { return m_mode; }
     void SetMode(UiMode mode);
     bool IsAdvanced() const { return m_mode == UiMode::Advanced; }
+    bool AdvancedTourSeen() const { return m_advancedTourSeen; }
+    void MarkAdvancedTourSeen();
 
     // Preferências visuais (Settings) — lidas na inicialização e salvas a cada mudança.
     ThemeMode Theme() const { return m_theme; }
@@ -66,6 +68,7 @@ private:
 
     Language m_current = Language::PtBR;
     UiMode m_mode = UiMode::Simple;
+    bool m_advancedTourSeen = false;
     ThemeMode m_theme = ThemeMode::Dark;
     float m_fontSize = 18.0f;
     float m_uiScale = 1.0f;

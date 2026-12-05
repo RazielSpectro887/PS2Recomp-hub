@@ -173,10 +173,71 @@ void LanguageManager::Init(const std::string& settingsPath) {
           "Diagnostics complete: %d failures (details in the step 2/5 log)."}},
         {"diagnostics_unavailable",
          {"Diagnóstico indisponível neste build.", "Diagnostics unavailable in this build."}},
+        {"tour_title", {"Modo Avançado", "Advanced mode"}},
+        {"tour_intro",
+         {"Bem-vindo ao modo Avançado. Nada do modo Simples foi removido — aqui o programa "
+          "mostra também os controles detalhados, para você entender e ajustar cada parte:",
+          "Welcome to Advanced mode. Nothing from Simple mode was removed — here the program "
+          "also shows the detailed controls, so you can understand and tune each part:"}},
+        {"tour_bullet_functions",
+         {"Passo 3: escolha a estratégia de cada função (recompilar, substituir, pular, forçar).",
+          "Step 3: choose each function's strategy (recompile, replace, skip, force)."}},
+        {"tour_bullet_adjust",
+         {"Passo 4: correções avançadas de instruções e o mapa de hardware (mmio) do config.",
+          "Step 4: advanced instruction patches and the config hardware map (mmio)."}},
+        {"tour_bullet_diag",
+         {"Configurações: diagnóstico completo do sistema, nos dois modos.",
+          "Settings: full system diagnostics, available in both modes."}},
+        {"tour_bullet_help",
+         {"Ajuda → Glossário: explicação curta de cada termo, quando quiser.",
+          "Help → Glossary: a short explanation of each term, whenever you want."}},
+        {"tour_got_it", {"Entendi", "Got it"}},
+        {"glossary_menu", {"Glossário", "Glossary"}},
+        {"strategy_tip",
+         {"Substituir usa a implementação pronta do runtime; Pular não recompila esta função; "
+          "Forçar recompila mesmo se a análise sugeriu pular.",
+          "Replace uses the runtime's ready implementation; Skip does not recompile this "
+          "function; Force recompiles even if analysis suggested skipping."}},
+        {"patches_tip",
+         {"Ajustes de instrução do config: mudam como syscalls, COP0 e CACHE são tratados "
+          "na recompilação.",
+          "Config instruction patches: they change how syscalls, COP0 and CACHE are handled "
+          "during recompilation."}},
+        {"diag_tip",
+         {"Roda as 13 suítes de teste do PS2Recomp (263 testes) e mostra as falhas aqui.",
+          "Runs PS2Recomp's 13 test suites (263 tests) and shows failures here."}},
+        {"glossary_elf",
+         {"ELF: o arquivo principal do jogo (ex.: SLUS_212.77), de onde tudo é recompilado.",
+          "ELF: the game's main file (e.g. SLUS_212.77), from which everything is recompiled."}},
+        {"glossary_stub",
+         {"Stub (substituir): em vez de recompilar a função, o jogo chama a implementação "
+          "pronta equivalente do runtime.",
+          "Stub (replace): instead of recompiling the function, the game calls the runtime's "
+          "ready equivalent implementation."}},
+        {"glossary_skip",
+         {"Skip (pular): a função não é recompilada; serve para isolar trechos durante o "
+          "desenvolvimento.",
+          "Skip: the function is not recompiled; useful to isolate parts while developing."}},
+        {"glossary_patch",
+         {"Patch: troca de uma instrução específica, por endereço, no config.",
+          "Patch: replacement of one specific instruction, by address, in the config."}},
+        {"glossary_mmio",
+         {"MMIO: acesso a registradores de hardware mapeados em memória, detectado pelo analisador.",
+          "MMIO: access to memory-mapped hardware registers, detected by the analyzer."}},
+        {"glossary_jump",
+         {"Jump table: tabela de destinos de saltos indiretos que o analisador detectou no jogo.",
+          "Jump table: table of indirect jump targets detected by the analyzer in the game."}},
+        {"glossary_csv",
+         {"CSV do Ghidra: mapa de funções exportado do Ghidra que melhora os nomes na recompilação.",
+          "Ghidra CSV: function map exported from Ghidra that improves names during recompilation."}},
+        {"glossary_diag",
+         {"Diagnóstico: suítes de teste que verificam analisador, recompilador e runtime.",
+          "Diagnostics: test suites that check the analyzer, recompiler and runtime."}},
     };
 
     m_current = Language::PtBR;
     m_mode = UiMode::Simple;
+    m_advancedTourSeen = false;
     m_theme = ThemeMode::Dark;
     m_fontSize = 18.0f;
     m_uiScale = 1.0f;
@@ -202,6 +263,8 @@ void LanguageManager::Init(const std::string& settingsPath) {
             } else if ((n = startsWith("mode=")) >= 0) {
                 m_mode = (line.substr(static_cast<std::size_t>(n)) == "advanced") ? UiMode::Advanced
                                                                                     : UiMode::Simple;
+            } else if ((n = startsWith("advancedTour=")) >= 0) {
+                m_advancedTourSeen = line.substr(static_cast<std::size_t>(n)) == "1";
             } else if ((n = startsWith("theme=")) >= 0) {
                 const std::string v = line.substr(static_cast<std::size_t>(n));
                 m_theme = (v == "light") ? ThemeMode::Light
@@ -256,6 +319,11 @@ void LanguageManager::SetMode(UiMode mode) {
     Save();
 }
 
+void LanguageManager::MarkAdvancedTourSeen() {
+    m_advancedTourSeen = true;
+    Save();
+}
+
 void LanguageManager::SetTheme(ThemeMode theme) {
     m_theme = theme;
     Save();
@@ -292,6 +360,7 @@ void LanguageManager::Save() const {
     if (!file) return;
     file << "language=" << (m_current == Language::En ? "en" : "pt-BR") << "\n";
     file << "mode=" << (m_mode == UiMode::Advanced ? "advanced" : "simple") << "\n";
+    file << "advancedTour=" << (m_advancedTourSeen ? 1 : 0) << "\n";
     file << "theme="
          << (m_theme == ThemeMode::Light ? "light" : (m_theme == ThemeMode::Custom ? "custom" : "dark"))
          << "\n";

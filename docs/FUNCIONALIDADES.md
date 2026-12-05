@@ -219,6 +219,10 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         dois modos** (decisão do usuário), rodando as **13 suítes** do `ps2_test_lib` em thread
         com códigos ANSI removidos do log. Resultado esperado: 263 testes, 0 falhas. Os nomes
         dos testes que falharem são capturados do log da rodada e listados no próprio painel.
+      - **Tutorial do Avançado (05/12/2026):** primeira ativação do modo Avançado abre janela
+        de boas-vindas dispensável (persistida como `advancedTour=1`); tooltips explicativos na
+        estratégia da função, nos patches avançados e no botão de diagnóstico; menu Ajuda →
+        Glossário com 8 termos explicados nos dois idiomas.
 - [ ] F2 — abrir ELF → analisar → Explorer/Inspector/Logs.
 - [ ] F3 — config/stubs/skip/patches/CSV/preview/recompilar.
 - [ ] F4 — diagnostics completo, settings, PT-BR.
