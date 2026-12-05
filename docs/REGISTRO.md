@@ -172,6 +172,19 @@
   estável, em commit reversível).
 - **Lição/ação:** até lá, vale a regra geral — nada é removido nem escondido por padrão.
 
+### 🟢 Fork criado e branch `hub` publicada (05/12/2026)
+- **Tipo:** 🟢 acerto + 🟣 decisão
+- **Contexto:** foco virou preparar o fork no GitHub do usuário (conta `RazielSpectro887`, navegador Brave).
+- **Evidência:** fork `RazielSpectro887/PS2Recomp-hub` (`fork: true`, GPL-3.0) verificado via API;
+  remotes locais `upstream` (ran-j) e `fork` configurados; branch `hub` criada sobre a tag
+  v0.4 (`93e221f`) com **somente** os arquivos do Hub (diff vs. árvore anterior: apenas o
+  `register_functions.cpp` do upstream, preservado); commit `7ae4040` enviado com push aceito
+  e branch confirmada via API (pai = `93e221f`).
+- **Lição/ação:** o nome do fork com `-hub` distingue o nosso fork sem perder o vínculo
+  "forked from ran-j/PS2Recomp". A branch `hub` é a linha de desenvolvimento daqui pra frente;
+  upgrades do upstream entram por ela (rebase com conflitos mínimos nos arquivos tocados).
+  PR ao upstream é convite, não dependência: se o criador não quiser incorporar, o fork segue vivo.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
