@@ -225,6 +225,10 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         recarregar/salvar/copiar. O modo Avançado tem **estética tecnológica** (fundo
         azul-petróleo + detalhes em ciano no tema escuro; no tema **Claro** os destaques mudam
         mas a base clara é respeitada) — o Simples permanece intacto. FPS só aparece no Avançado.
+      - **v0.1.2 em andamento (05/12/2026):** jump tables **editáveis** no Passo 4 Avançado
+        (endereço/registrador/entradas adicionar-remover, salvas via `ConfigManager`
+        preservando o restante) + **backup automático** do `config.toml` antes de qualquer
+        salvamento pela UI (`backups/config-<data-hora>.toml`, rotação dos 5 mais recentes).
       - **F4e Hex + Preview (05/12/2026):** o inspector do Passo 3 virou abas — Detalhes
         (estratégia/meta), **Hex** (bytes da função por seção do ELF via `ElfParser`, com
         fallback para a imagem bruta) e **Código gerado** (lê o `.cpp` real da recompilação

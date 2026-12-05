@@ -19,6 +19,7 @@
 #include <map>
 #include <cstdio>
 #include <cstdint>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <future>
@@ -144,6 +145,17 @@ struct MmioRow {
     char mmio[32] = "";
 };
 
+struct JumpEntryRow {
+    char index[16] = "";
+    char target[32] = "";
+};
+
+struct JumpTableRow {
+    char address[32] = "";
+    char baseRegister[16] = "";
+    std::vector<JumpEntryRow> entries;
+};
+
 struct HubUiState {
     int currentStep = 0;  // 0..4
     bool showAbout = true;
@@ -187,6 +199,7 @@ struct HubUiState {
     std::size_t jumpTableCount = 0;
     std::vector<std::string> jumpTableSummaries;
     std::vector<std::string> jumpTableEntries;
+    std::vector<JumpTableRow> jumpRows;
     std::string exeDir;
     bool logSaved = false;
     bool tablesLoaded = false;
@@ -257,6 +270,51 @@ void StartAnalysis(HubUiState& state) {
 // completa com ConfigManager, aplica os campos da UI + estratégias e salva de volta.
 // Round-trip: patches/mmio/jump tables lidos são preservados no novo save (os comentários
 // e a seção [performance] do TOML gerado se perdem — comportamento do próprio ConfigManager).
+// Backup automático do config antes de sobrescrever (garantia interna, decisão do usuário):
+// copia para backups/config-<YYYYMMDD-HHMMSS>.toml e mantém só os 5 mais recentes.
+// Falha aqui NÃO bloqueia o salvamento — é rede de segurança, não porteira.
+bool BackupConfigFile(const std::string& configPath) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path src(configPath);
+    if (!fs::exists(src, ec)) return true;
+
+    fs::path dir = src.parent_path() / "backups";
+    if (dir.empty()) dir = "backups";
+    fs::create_directories(dir, ec);
+    if (ec) return false;
+
+    const std::time_t now = std::time(nullptr);
+    std::tm tm{};
+#if defined(_WIN32)
+    localtime_s(&tm, &now);
+#else
+    localtime_r(&now, &tm);
+#endif
+    char stamp[32] = "";
+    std::strftime(stamp, sizeof(stamp), "%Y%m%d-%H%M%S", &tm);
+
+    const fs::path dest = dir / (std::string("config-") + stamp + ".toml");
+    fs::copy_file(src, dest, fs::copy_options::overwrite_existing, ec);
+    if (ec) return false;
+
+    std::vector<fs::path> files;
+    for (const auto& entry : fs::directory_iterator(dir, ec)) {
+        if (entry.is_regular_file(ec) &&
+            entry.path().filename().string().rfind("config-", 0) == 0) {
+            files.push_back(entry.path());
+        }
+    }
+    std::sort(files.begin(), files.end(), [](const fs::path& a, const fs::path& b) {
+        return a.filename().string() < b.filename().string();
+    });
+    while (files.size() > 5) {
+        fs::remove(files.front(), ec);
+        files.erase(files.begin());
+    }
+    return true;
+}
+
 bool SaveHubConfig(HubUiState& state) {
     state.configSaved = false;
     state.configError.clear();
@@ -312,6 +370,7 @@ bool SaveHubConfig(HubUiState& state) {
             }
         }
 
+        BackupConfigFile(state.configPath);
         manager.saveConfig(config);
         state.configSaved = true;
         return true;
@@ -347,17 +406,29 @@ bool LoadConfigTables(HubUiState& state) {
         state.jumpTableCount = config.jumpTables.size();
         state.jumpTableSummaries.clear();
         state.jumpTableEntries.clear();
+        state.jumpRows.clear();
         for (const auto& table : config.jumpTables) {
             char buf[160];
             std::snprintf(buf, sizeof(buf), ps2xhub::Lang().Tr("jump_table_line"), table.address,
                           table.baseRegister, table.entries.size());
             state.jumpTableSummaries.push_back(buf);
+
+            JumpTableRow row;
+            std::snprintf(row.address, sizeof(row.address), "0x%08x", table.address);
+            std::snprintf(row.baseRegister, sizeof(row.baseRegister), "%u", table.baseRegister);
             for (const auto& entry : table.entries) {
                 char ebuf[160];
                 std::snprintf(ebuf, sizeof(ebuf), ps2xhub::Lang().Tr("jump_entry_line"),
-                              entry.index, entry.target);
+                              static_cast<std::size_t>(entry.index), entry.target);
                 state.jumpTableEntries.push_back(ebuf);
+
+                JumpEntryRow erow;
+                std::snprintf(erow.index, sizeof(erow.index), "%zu",
+                              static_cast<std::size_t>(entry.index));
+                std::snprintf(erow.target, sizeof(erow.target), "0x%08x", entry.target);
+                row.entries.push_back(erow);
             }
+            state.jumpRows.push_back(std::move(row));
         }
         state.tablesLoaded = true;
         return true;
@@ -385,6 +456,27 @@ bool SaveConfigTables(HubUiState& state) {
             const std::uint32_t mmio = static_cast<std::uint32_t>(std::stoul(row.mmio, nullptr, 0));
             config.mmioByInstructionAddress[inst] = mmio;
         }
+        config.jumpTables.clear();
+        for (const JumpTableRow& row : state.jumpRows) {
+            if (row.address[0] == '\0') continue;
+            ps2recomp::JumpTable table;
+            table.address = static_cast<std::uint32_t>(std::stoul(row.address, nullptr, 0));
+            table.baseRegister =
+                row.baseRegister[0] != '\0'
+                    ? static_cast<std::uint32_t>(std::stoul(row.baseRegister, nullptr, 0))
+                    : 0;
+            for (const JumpEntryRow& erow : row.entries) {
+                if (erow.target[0] == '\0') continue;
+                ps2recomp::JumpTableEntry entry;
+                entry.index = erow.index[0] != '\0'
+                                  ? static_cast<std::uint32_t>(std::stoul(erow.index, nullptr, 0))
+                                  : 0;
+                entry.target = static_cast<std::uint32_t>(std::stoul(erow.target, nullptr, 0));
+                table.entries.push_back(entry);
+            }
+            config.jumpTables.push_back(std::move(table));
+        }
+        BackupConfigFile(state.configPath);
         manager.saveConfig(config);
         state.configSaved = true;
         state.configError.clear();
@@ -408,6 +500,7 @@ bool LoadTomlEditor(HubUiState& state) {
 }
 
 bool SaveTomlRaw(HubUiState& state) {
+    BackupConfigFile(state.configPath);
     std::ofstream file(state.configPath, std::ios::binary | std::ios::trunc);
     if (!file) return false;
     file << state.tomlBuf.data();
@@ -1258,19 +1351,67 @@ void DrawStepAdjust(HubUiState& state) {
             state.mmioRows.push_back(MmioRow{});
         }
 
-        ImGui::TextDisabled(lang.Tr("jump_tables_info"), state.jumpTableCount);
-        if (!state.jumpTableSummaries.empty()) {
-            ImGui::BeginChild("JumpTables", ImVec2(0, 150), true);
-            for (const std::string& summary : state.jumpTableSummaries) {
-                ImGui::TextUnformatted(summary.c_str());
-            }
-            if (!state.jumpTableEntries.empty()) {
-                ImGui::Separator();
-                for (const std::string& entry : state.jumpTableEntries) {
-                    ImGui::TextUnformatted(entry.c_str());
+        ImGui::TextDisabled(lang.Tr("jump_tables_info"), state.jumpRows.size());
+        {
+            bool changed = false;
+            int removeTable = -1;
+            int removeEntryTable = -1;
+            int removeEntryIndex = -1;
+
+            for (int t = 0; t < static_cast<int>(state.jumpRows.size()); ++t) {
+                JumpTableRow& table = state.jumpRows[static_cast<std::size_t>(t)];
+                ImGui::PushID(2000 + t);
+
+                changed |= ImGui::InputText("##JumpAddr", table.address, sizeof(table.address));
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(90);
+                changed |= ImGui::InputText("##JumpBase", table.baseRegister,
+                                            sizeof(table.baseRegister));
+                ImGui::SameLine();
+                if (ImGui::Button("X")) removeTable = t;
+
+                for (int e = 0; e < static_cast<int>(table.entries.size()); ++e) {
+                    JumpEntryRow& entry = table.entries[static_cast<std::size_t>(e)];
+                    ImGui::PushID(3000 + e);
+                    ImGui::SetNextItemWidth(80);
+                    changed |= ImGui::InputText("##JumpIdx", entry.index, sizeof(entry.index));
+                    ImGui::SameLine();
+                    ImGui::TextUnformatted("->");
+                    ImGui::SameLine();
+                    ImGui::SetNextItemWidth(150);
+                    changed |= ImGui::InputText("##JumpTarget", entry.target, sizeof(entry.target));
+                    ImGui::SameLine();
+                    if (ImGui::Button("X")) {
+                        removeEntryTable = t;
+                        removeEntryIndex = e;
+                    }
+                    ImGui::PopID();
                 }
+                if (ImGui::Button(lang.Tr("jump_add_entry"))) {
+                    JumpEntryRow entry;
+                    std::snprintf(entry.index, sizeof(entry.index), "%zu", table.entries.size());
+                    table.entries.push_back(entry);
+                    changed = true;
+                }
+                ImGui::PopID();
+                ImGui::Spacing();
             }
-            ImGui::EndChild();
+
+            if (removeEntryTable >= 0 && removeEntryIndex >= 0) {
+                auto& entries =
+                    state.jumpRows[static_cast<std::size_t>(removeEntryTable)].entries;
+                entries.erase(entries.begin() + removeEntryIndex);
+                changed = true;
+            }
+            if (removeTable >= 0) {
+                state.jumpRows.erase(state.jumpRows.begin() + removeTable);
+                changed = true;
+            }
+            if (ImGui::Button(lang.Tr("jump_add_table"))) {
+                state.jumpRows.push_back(JumpTableRow{});
+                changed = true;
+            }
+            if (changed) state.configSaved = false;
         }
         ImGui::Spacing();
         if (ImGui::Button(lang.Tr("reload_disk"))) {

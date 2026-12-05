@@ -487,6 +487,19 @@
   pacote baixado — a tag `v0.1.1` aponta o código exato do zip, então qualquer correção pós-teste
   manual será `v0.1.2`, nunca regravo em silêncio.
 
+### 🟢/🔴 v0.1.2 em andamento: jump tables editáveis + backup automático (05/12/2026)
+- **Tipo:** 🟢 acerto com 🔴 aviso de formato corrigido no caminho
+- **Contexto:** marco fixado da v0.1.2 (editar jump tables) + garantia pedida pelo usuário
+  (backup antes de sobrescrever), sem consumir unidade de versão própria.
+- **Evidência:** editor de tabelas/entradas no Passo 4 (add/remove, índice→destino) com
+  load/save via `ConfigManager` preservando o restante; `BackupConfigFile` chamado nos três
+  salvamentos (estruturado, tabelas, TOML cru) com rotação de 5 em `backups/`; build exit 0 e
+  **zero avisos C4477** após cast para `size_t` nos dois `snprintf` de índice; oficial substituído.
+- **🔴 Aviso registrado:** `%zu` com `uint32_t` gerou C4477 em dois pontos — corrigido com cast
+  explícito; build final limpo conferido por contagem de avisos no log, não só por exit 0.
+- **Lição/ação:** confirmação manual pendente: editar uma entrada, salvar tabelas, conferir
+  `backups/` e o valor no `config.toml` relido. Bump para 0.1.2 só no empacotamento final.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
