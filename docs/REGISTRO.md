@@ -204,6 +204,16 @@
   funcionou muito bem"); pendência do
   usuário; a lista de funções no Passo 3 é a próxima medida (F2b2), não foi adiantada aqui.
 
+### 🟢 F2b2 lista de funções no Passo 3 (05/12/2026)
+- **Tipo:** 🟢 acerto
+- **Contexto:** após a análise manual confirmada pelo usuário, o Passo 3 ganhou a lista real.
+- **Evidência:** build integrado exit 0; busca case-insensitive, `ImGuiListClipper` sobre as
+  11.045 funções, inspector com endereço/tamanho/instruções e estratégia por função
+  (Recompilar/Substituir/Pular/Forçar), chamadores/chamadas só no Avançado; passos 3–5 só
+  destravam com análise concluída. Exe oficial substituído (hash idêntico) e janela verificada.
+- **Lição/ação:** estratégias ainda só em sessão — gravar no config é a F3. Lista confiada à
+  confirmação manual do usuário (clicar/buscar/trocar estratégia).
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

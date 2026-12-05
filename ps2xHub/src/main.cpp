@@ -14,6 +14,8 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
+#include <map>
 #include <cstdio>
 #include <cstdint>
 #include <fstream>
@@ -80,10 +82,22 @@ private:
     std::atomic<std::size_t>& m_version;
 };
 
+enum class OverrideStatus {
+    Default,
+    Stub,
+    Skip,
+    Force,
+};
+
 struct HubUiState {
     int currentStep = 0;  // 0..4
     bool showAbout = true;
     ElfInfo elf;
+
+    // Lista de funções (F2b2)
+    char search[128] = "";
+    int selectedFuncIndex = -1;
+    std::map<std::string, OverrideStatus> overrides;
 
     // Análise (F2b1): job único em thread; UI nunca chama a lib no frame.
     std::atomic<bool> busy{false};
@@ -201,9 +215,12 @@ void DrawModeToggle() {
 void DrawSidebar(HubUiState& state) {
     auto& lang = ps2xhub::Lang();
 
+    const bool analysisDone =
+        state.analysisStatus.load() == static_cast<int>(AnalysisStatus::Done);
+
     for (int step = 0; step < 5; ++step) {
-        const bool done = step == 0 && state.elf.valid;
-        const bool unlocked = step == 0 || state.elf.valid;
+        const bool done = (step == 0 && state.elf.valid) || (step == 1 && analysisDone);
+        const bool unlocked = step == 0 || (step == 1 ? state.elf.valid : analysisDone);
         const bool current = state.currentStep == step;
 
         if (done) {
@@ -323,6 +340,10 @@ void DrawStepAnalyze(HubUiState& state) {
         }
         const std::size_t count = analyzer ? analyzer->getFunctions().size() : 0;
         ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), lang.Tr("analysis_done"), count);
+        ImGui::Spacing();
+        if (ImGui::Button(lang.Tr("continue_functions"), ImVec2(280, 38))) {
+            state.currentStep = 2;
+        }
     } else if (status == static_cast<int>(AnalysisStatus::Failed)) {
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("analysis_failed"));
     }
@@ -350,6 +371,139 @@ void DrawStepAnalyze(HubUiState& state) {
         ImGui::SetScrollHereY(1.0f);
     }
     ImGui::EndChild();
+}
+
+std::string LowerAscii(std::string text) {
+    std::transform(text.begin(), text.end(), text.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return text;
+}
+
+ImVec4 OverrideColor(OverrideStatus status) {
+    switch (status) {
+        case OverrideStatus::Stub:
+            return ImVec4(1.0f, 0.45f, 0.40f, 1.0f);
+        case OverrideStatus::Skip:
+            return ImVec4(0.55f, 0.55f, 0.55f, 1.0f);
+        case OverrideStatus::Force:
+            return ImVec4(0.40f, 1.0f, 0.45f, 1.0f);
+        default:
+            return ImGui::GetStyle().Colors[ImGuiCol_Text];
+    }
+}
+
+void DrawStepFunctions(HubUiState& state) {
+    auto& lang = ps2xhub::Lang();
+
+    ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr("step_functions"));
+    ImGui::Separator();
+
+#if defined(PS2X_HUB_LINKED_LIBS)
+    std::shared_ptr<ps2recomp::ElfAnalyzer> analyzer;
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        analyzer = state.analyzer;
+    }
+    if (!analyzer) {
+        ImGui::TextDisabled("%s", lang.Tr("analysis_first"));
+        return;
+    }
+
+    const auto& funcs = analyzer->getFunctions();
+
+    ImGui::SetNextItemWidth(-1);
+    ImGui::InputTextWithHint("##Search", lang.Tr("search_functions"), state.search,
+                             sizeof(state.search));
+
+    const std::string needle = LowerAscii(state.search);
+    std::vector<int> filtered;
+    filtered.reserve(funcs.size());
+    for (int i = 0; i < static_cast<int>(funcs.size()); ++i) {
+        if (needle.empty() || LowerAscii(funcs[i].name).find(needle) != std::string::npos) {
+            filtered.push_back(i);
+        }
+    }
+    ImGui::TextDisabled(lang.Tr("functions_showing"), filtered.size(), funcs.size());
+
+    ImGui::TextColored(OverrideColor(OverrideStatus::Default), "%s", lang.Tr("strategy_default"));
+    ImGui::SameLine();
+    ImGui::TextColored(OverrideColor(OverrideStatus::Stub), "%s", lang.Tr("strategy_stub"));
+    ImGui::SameLine();
+    ImGui::TextColored(OverrideColor(OverrideStatus::Skip), "%s", lang.Tr("strategy_skip"));
+    ImGui::SameLine();
+    ImGui::TextColored(OverrideColor(OverrideStatus::Force), "%s", lang.Tr("strategy_force"));
+    ImGui::Spacing();
+
+    ImGui::BeginChild("FuncList", ImVec2(0, 320), true);
+    if (ImGui::BeginTable("Funcs", 3,
+                          ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY |
+                              ImGuiTableFlags_BordersInnerH)) {
+        ImGui::TableSetupColumn(lang.Tr("col_function"));
+        ImGui::TableSetupColumn(lang.Tr("col_address"));
+        ImGui::TableSetupColumn(lang.Tr("col_size"));
+        ImGui::TableHeadersRow();
+
+        ImGuiListClipper clipper;
+        clipper.Begin(static_cast<int>(filtered.size()));
+        while (clipper.Step()) {
+            for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+                const int idx = filtered[static_cast<std::size_t>(row)];
+                const auto& func = funcs[static_cast<std::size_t>(idx)];
+
+                OverrideStatus status = OverrideStatus::Default;
+                const auto it = state.overrides.find(func.name);
+                if (it != state.overrides.end()) status = it->second;
+
+                ImGui::PushStyleColor(ImGuiCol_Text, OverrideColor(status));
+                ImGui::TableNextRow();
+                ImGui::TableSetColumnIndex(0);
+                const bool selected = state.selectedFuncIndex == idx;
+                if (ImGui::Selectable(func.name.c_str(), selected)) {
+                    state.selectedFuncIndex = idx;
+                }
+                ImGui::TableSetColumnIndex(1);
+                ImGui::Text("0x%08x", func.start);
+                ImGui::TableSetColumnIndex(2);
+                ImGui::Text("%u", func.end - func.start);
+                ImGui::PopStyleColor();
+            }
+        }
+        ImGui::EndTable();
+    }
+    ImGui::EndChild();
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    if (state.selectedFuncIndex >= 0 &&
+        state.selectedFuncIndex < static_cast<int>(funcs.size())) {
+        const auto& func = funcs[static_cast<std::size_t>(state.selectedFuncIndex)];
+
+        OverrideStatus current = OverrideStatus::Default;
+        const auto found = state.overrides.find(func.name);
+        if (found != state.overrides.end()) current = found->second;
+
+        const char* options[4] = {lang.Tr("strategy_default"), lang.Tr("strategy_stub"),
+                                  lang.Tr("strategy_skip"), lang.Tr("strategy_force")};
+        int choice = static_cast<int>(current);
+        ImGui::TextDisabled("%s", lang.Tr("strategy_label"));
+        ImGui::SetNextItemWidth(320);
+        if (ImGui::Combo("##Strategy", &choice, options, 4)) {
+            state.overrides[func.name] = static_cast<OverrideStatus>(choice);
+        }
+        ImGui::Spacing();
+        ImGui::Text("%s 0x%08x", lang.Tr("meta_address"), func.start);
+        ImGui::Text("%s %u bytes", lang.Tr("meta_size"), func.end - func.start);
+        ImGui::Text("%s %zu", lang.Tr("meta_instructions"), func.instructions.size());
+        if (lang.IsAdvanced()) {
+            ImGui::TextDisabled(lang.Tr("advanced_calls"), func.callers.size(),
+                                func.callees.size());
+        }
+    } else {
+        ImGui::TextDisabled("%s", lang.Tr("analysis_first"));
+    }
+#else
+    ImGui::TextDisabled("%s", lang.Tr("analysis_first"));
+#endif
 }
 
 void DrawStepPlaceholder(const HubUiState& state, int step) {
@@ -420,6 +574,8 @@ void DrawMainWindow(HubUiState& state, float fps) {
         DrawStepPickGame(state);
     } else if (state.currentStep == 1) {
         DrawStepAnalyze(state);
+    } else if (state.currentStep == 2) {
+        DrawStepFunctions(state);
     } else {
         DrawStepPlaceholder(state, state.currentStep);
     }

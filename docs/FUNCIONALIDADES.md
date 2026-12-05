@@ -194,6 +194,10 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         Janela abre **maximizada em modo janela**, tamanho inicial limitado ao monitor,
         mínimo 960×600, sidebar proporcional e `SDL_WINDOW_ALLOW_HIGHDPI` (monitores
         maiores, menores e de alta densidade — ver PLANO_02 §9).
+      - **F2b análise (05/12/2026):** Passo 2 roda `ElfAnalyzer` em thread com log capturado e
+        resumo ("N funções"); Passo 3 lista as funções com busca, cores/legendas por estratégia
+        e inspector (endereço/tamanho/instruções + chamadores/chamadas no Avançado). Estratégias
+        ficam só na sessão até a F3 gravar no config. Análise manual pela UI confirmada pelo usuário.
 - [ ] F2 — abrir ELF → analisar → Explorer/Inspector/Logs.
 - [ ] F3 — config/stubs/skip/patches/CSV/preview/recompilar.
 - [ ] F4 — diagnostics completo, settings, PT-BR.
