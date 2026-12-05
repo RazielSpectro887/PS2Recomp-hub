@@ -200,7 +200,8 @@
   (`RazielSpectro887`), que protege a identidade real.
 - **Descrição do fork:** texto pronto em `docs/UPSTREAM.md` (About do GitHub) — colar manual
   do usuário na engrenagem do About; README da branch `hub` já abre apresentando o Hub.
-- **Lição/ação:** análise manual pela UI (clicar Analisar com o SLUS) aguarda confirmação do
+- **Lição/ação:** análise manual pela UI confirmada pelo usuário em 05/12/2026 ("a função de análise
+  funcionou muito bem"); pendência do
   usuário; a lista de funções no Passo 3 é a próxima medida (F2b2), não foi adiantada aqui.
 
 ---
