@@ -391,6 +391,17 @@
 - **Lição/ação:** script `.ps1` destinado ao PS 5.1 leva BOM UTF-8 ou fica só-ASCII — sempre.
   E empacotamento só é oficial quando o procedimento está no repo, não na memória de quem rodou.
 
+### 🟢 F4f polish final de paridade (05/12/2026)
+- **Tipo:** 🟢 acerto
+- **Contexto:** últimos itens pequenos do inventário do Studio que faltavam no Hub.
+- **Evidência:** build integrado exit 0; logs com Copiar tudo (junta as linhas visíveis) e
+  Limpar (sob mutex, zera o histórico capturado); jump tables listadas somente leitura a partir
+  do `RecompilerConfig` carregado (`0x… · registrador base · entradas`, traduzido).
+  Janela maximizada verificada e exe oficial substituído (hash igual).
+- **Lição/ação:** com Hex, Preview, Diagnostics 13 suítes, Settings, CSV, TOML cru e tabelas
+  no lugar, o Hub cobre o inventário do Studio — a substituição dele segue o protocolo do
+  PLANO_02 §8 (paridade + aceite do usuário), não um clique nosso.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

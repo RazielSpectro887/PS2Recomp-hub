@@ -185,6 +185,7 @@ struct HubUiState {
     std::vector<PatchRow> patchRows;
     std::vector<MmioRow> mmioRows;
     std::size_t jumpTableCount = 0;
+    std::vector<std::string> jumpTableSummaries;
     bool tablesLoaded = false;
     std::vector<char> tomlBuf;
     bool tomlLoaded = false;
@@ -341,6 +342,13 @@ bool LoadConfigTables(HubUiState& state) {
             state.mmioRows.push_back(row);
         }
         state.jumpTableCount = config.jumpTables.size();
+        state.jumpTableSummaries.clear();
+        for (const auto& table : config.jumpTables) {
+            char buf[160];
+            std::snprintf(buf, sizeof(buf), ps2xhub::Lang().Tr("jump_table_line"), table.address,
+                          table.baseRegister, table.entries.size());
+            state.jumpTableSummaries.push_back(buf);
+        }
         state.tablesLoaded = true;
         return true;
     } catch (const std::exception& e) {
@@ -773,6 +781,7 @@ void DrawStepAnalyze(HubUiState& state) {
 }
 
 void DrawLogs(HubUiState& state, float height) {
+    auto& lang = ps2xhub::Lang();
     // Log técnico (captura de cout/cerr): últimas linhas, sempre acessível p/ diagnóstico.
     std::vector<std::string> lines;
     {
@@ -780,6 +789,20 @@ void DrawLogs(HubUiState& state, float height) {
         const std::size_t maxLines = 200;
         const std::size_t begin = state.logs.size() > maxLines ? state.logs.size() - maxLines : 0;
         lines.assign(state.logs.begin() + static_cast<long>(begin), state.logs.end());
+    }
+    if (ImGui::Button(lang.Tr("copy_all"))) {
+        std::string all;
+        for (const std::string& line : lines) {
+            all += line;
+            all += "\n";
+        }
+        ImGui::SetClipboardText(all.c_str());
+    }
+    ImGui::SameLine();
+    if (ImGui::Button(lang.Tr("clear_logs"))) {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        state.logs.clear();
+        state.logVersion.fetch_add(1);
     }
     ImGui::BeginChild("Logs", ImVec2(0, height), true);
     for (const std::string& line : lines) {
@@ -1212,6 +1235,13 @@ void DrawStepAdjust(HubUiState& state) {
         }
 
         ImGui::TextDisabled(lang.Tr("jump_tables_info"), state.jumpTableCount);
+        if (!state.jumpTableSummaries.empty()) {
+            ImGui::BeginChild("JumpTables", ImVec2(0, 90), true);
+            for (const std::string& summary : state.jumpTableSummaries) {
+                ImGui::TextUnformatted(summary.c_str());
+            }
+            ImGui::EndChild();
+        }
         ImGui::Spacing();
         if (ImGui::Button(lang.Tr("reload_disk"))) {
             LoadConfigTables(state);
