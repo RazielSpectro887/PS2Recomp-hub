@@ -160,6 +160,8 @@ struct HubUiState {
     // Ajustes + config (F3a)
     char outputBuffer[1024] = "output";
     char ghidraBuffer[1024] = "";
+    bool csvApplied = false;
+    bool csvImportFailed = false;
     bool singleFile = false;
     bool patchSyscalls = false;
     bool patchCop0 = true;
@@ -980,19 +982,14 @@ void DrawStepAdjust(HubUiState& state) {
 
     ImGui::Spacing();
     ImGui::Text("%s", lang.Tr("ghidra_optional"));
-    ImGui::SetNextItemWidth(520);
-    ImGui::InputText("##Ghidra", state.ghidraBuffer, sizeof(state.ghidraBuffer));
-    ImGui::SameLine();
-#if defined(_WIN32)
-    if (ImGui::Button(lang.Tr("choose_csv"))) {
-        std::string picked;
-        if (PickFileGeneric("Arquivos CSV (*.csv)\0*.csv\0Todos os arquivos (*.*)\0*.*\0",
-                            picked)) {
-            std::snprintf(state.ghidraBuffer, sizeof(state.ghidraBuffer), "%s", picked.c_str());
-            state.configSaved = false;
-        }
+    if (state.ghidraBuffer[0] != '\0') {
+        ImGui::Text("%s", state.ghidraBuffer);
+    } else {
+        ImGui::TextDisabled("%s", lang.Tr("csv_none"));
     }
-#endif
+    if (ImGui::Button(lang.Tr("settings_btn"))) {
+        state.showSettings = true;
+    }
 
     ImGui::Spacing();
     ImGui::Checkbox(lang.Tr("single_file"), &state.singleFile);
@@ -1292,6 +1289,70 @@ void DrawSettingsWindow(HubUiState& state) {
         sizeChanged |= ImGui::SliderInt(lang.Tr("win_width_label"), &winW, 960, 2560);
         sizeChanged |= ImGui::SliderInt(lang.Tr("win_height_label"), &winH, 600, 1440);
         if (sizeChanged) lang.SetWindowSize(winW, winH);
+    }
+
+    // CSV do Ghidra: mora nas Configurações (decisão do usuário) e vale para os dois modos.
+    ImGui::Spacing();
+    ImGui::Separator();
+    ImGui::Text("%s", lang.Tr("ghidra_optional"));
+    ImGui::SetNextItemWidth(380);
+    if (ImGui::InputText("##GhidraSettings", state.ghidraBuffer, sizeof(state.ghidraBuffer))) {
+        state.csvApplied = false;
+        state.csvImportFailed = false;
+        state.configSaved = false;
+    }
+    ImGui::SameLine();
+#if defined(_WIN32)
+    if (ImGui::Button(lang.Tr("choose_csv"))) {
+        std::string picked;
+        if (PickFileGeneric("Arquivos CSV (*.csv)\0*.csv\0Todos os arquivos (*.*)\0*.*\0",
+                            picked)) {
+            std::snprintf(state.ghidraBuffer, sizeof(state.ghidraBuffer), "%s", picked.c_str());
+            state.csvApplied = false;
+            state.csvImportFailed = false;
+            state.configSaved = false;
+        }
+    }
+    ImGui::SameLine();
+#endif
+    if (ImGui::Button("X")) {
+        state.ghidraBuffer[0] = '\0';
+        state.csvApplied = false;
+        state.csvImportFailed = false;
+        state.configSaved = false;
+    }
+    ImGui::TextDisabled("%s", lang.Tr("csv_note"));
+#if defined(PS2X_HUB_LINKED_LIBS)
+    {
+        std::shared_ptr<ps2recomp::ElfAnalyzer> analyzer;
+        {
+            std::lock_guard<std::mutex> lock(state.mutex);
+            analyzer = state.analyzer;
+        }
+        const bool canImport = analyzer && state.ghidraBuffer[0] != '\0' && !state.busy.load();
+        if (!canImport) ImGui::BeginDisabled();
+        if (ImGui::Button(lang.Tr("csv_import_btn"), ImVec2(220, 32))) {
+            const bool ok = analyzer->importGhidraMap(state.ghidraBuffer);
+            state.csvApplied = ok;
+            state.csvImportFailed = !ok;
+        }
+        if (!canImport) ImGui::EndDisabled();
+    }
+#else
+    ImGui::BeginDisabled();
+    ImGui::Button(lang.Tr("csv_import_btn"), ImVec2(220, 32));
+    ImGui::EndDisabled();
+#endif
+    if (state.ghidraBuffer[0] != '\0') {
+        std::error_code ec;
+        if (!std::filesystem::exists(state.ghidraBuffer, ec)) {
+            ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("csv_not_found"));
+        }
+    }
+    if (state.csvApplied) {
+        ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), "%s", lang.Tr("csv_imported"));
+    } else if (state.csvImportFailed) {
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("csv_import_failed"));
     }
 
     // Diagnóstico visível nos dois modos: é bússola de quem está começando, não luxo do avançado.

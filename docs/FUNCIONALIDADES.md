@@ -225,6 +225,12 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         recarregar/salvar/copiar. O modo Avançado tem **estética tecnológica** (fundo
         azul-petróleo + detalhes em ciano no tema escuro; no tema **Claro** os destaques mudam
         mas a base clara é respeitada) — o Simples permanece intacto. FPS só aparece no Avançado.
+      - **CSV do Ghidra em Configurações (05/12/2026):** função **existente no upstream que não
+        pode ser removida — foi melhorada, não trocada**: mora nas Configurações (escolher/
+        limpar/aplicar nos dois modos), aplica na hora via `ElfAnalyzer::importGhidraMap`
+        (renomeia/acrescenta funções na lista) e o mesmo caminho é salvo no config
+        (`ghidra_output`) para o `ElfParser` usar na recompilação. O Passo 4 mostra o resumo
+        com atalho para as Configurações.
       - **Tutorial do Avançado (05/12/2026):** primeira ativação do modo Avançado abre janela
         de boas-vindas dispensável (persistida como `advancedTour=1`); tooltips explicativos na
         estratégia da função, nos patches avançados e no botão de diagnóstico; menu Ajuda →

@@ -251,6 +251,16 @@ void LanguageManager::Init(const std::string& settingsPath) {
         {"jump_tables_info",
          {"Jump tables detectadas: %zu (somente leitura nesta etapa)",
           "Detected jump tables: %zu (read-only in this stage)"}},
+        {"csv_import_btn", {"Aplicar ao analisador", "Apply to analyzer"}},
+        {"csv_imported", {"CSV aplicado às funções.", "CSV applied to the functions."}},
+        {"csv_import_failed",
+         {"Falha ao aplicar o CSV. Veja o log.", "Failed to apply the CSV. See the log."}},
+        {"csv_note",
+         {"O mesmo arquivo é salvo no config (ghidra_output) ao salvar no passo 4.",
+          "The same file is saved into the config (ghidra_output) when you save in step 4."}},
+        {"csv_none",
+         {"Nenhum CSV escolhido (opcional).", "No CSV chosen (optional)."}},
+        {"csv_not_found", {"Arquivo não encontrado.", "File not found."}},
     };
 
     m_current = Language::PtBR;

@@ -329,6 +329,19 @@
   leitura nesta etapa (contagem exibida, preservação via save estruturado).
 - **Lição/ação:** confirmação visual (alternar Avançado nos temas Claro/Escuro) é manual do usuário.
 
+### 🟣/🟢 F4d CSV do Ghidra em Configurações — função intocável, melhorada (05/12/2026)
+- **Tipo:** 🟣 decisão + 🟢 acerto
+- **Contexto:** o usuário determinou que o mapa CSV é função **já existente** no PS2Recomp,
+  não pode ser removida de jeito nenhum e deve ser **melhorada** no nosso projeto, porque é
+  ela que mapeia e forma a recompilação; e pediu a função morando em Configurações.
+- **Evidência:** seção nas Configurações (caminho, escolher, limpar, aplicar) nos dois modos;
+  aplicar chama o `ElfAnalyzer::importGhidraMap` existente (renomeia por endereço, acrescenta
+  novas, reflete na lista do Passo 3); o Passo 4 virou resumo + atalho; o caminho continua
+  indo ao config (`ghidra_output`) para o `ElfParser::loadGhidraFunctionMap` da recompilação.
+  Build exit 0, janela maximizada verificada no integrado; cópia oficial pendente (exe em uso).
+- **Lição/ação:** regra reafirmada — função do upstream se expõe e se melhora a experiência em
+  volta dela; nunca se remove nem se substitui a semântica dela.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
