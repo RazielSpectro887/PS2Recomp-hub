@@ -266,6 +266,28 @@
   Sliders/cor pela UI aguardam confirmação manual.
 - **Lição/ação:** flags SDL calculadas são `static_cast<SDL_WindowFlags>(...)` sempre.
 
+### 🟣 Princípio maior: acessível em poucos minutos (05/12/2026)
+- **Tipo:** 🟣 decisão reafirmada pelo usuário
+- **Regra:** o programa não pode ser uma ferramenta complicada que só algumas pessoas (ou o
+  próprio autor) sabem operar. A régua de qualidade é **tempo-para-o-primeiro-sucesso**:
+  uma pessoa que nunca viu o PS2Recomp abre o Hub, estuda o caminho guiado por poucos
+  minutos e já consegue usar — escolher o jogo, analisar, ajustar e recompilar — sem
+  terminal, sem decorar flags e sem ajuda externa.
+- **Consequências:** modo Simples por padrão; linguagem de gente; estado e próximo passo
+  sempre visíveis; erro sempre com causa + correção; diagnóstico disponível nos dois modos;
+  tutorial/glossário no Avançado; pt-BR padrão com en completo.
+
+### 🟢 F4b Diagnostics liberado nos dois modos (05/12/2026)
+- **Tipo:** 🟢 acerto + 🟣 decisão de visibilidade
+- **Contexto:** o diagnóstico nasceu só no Avançado; o usuário corrigiu no ato — diagnosticar
+  é bússola de quem está começando, não luxo de quem já sabe.
+- **Evidência:** `ps2_test_lib` ligado ao Hub (13 suítes registradas, contra 2 do Studio),
+  execução em thread com a mesma trava `busy`, ANSI removido na captura de log; build
+  integrado exit 0 (Test/Runtime religados reaproveitando o clone do raylib da baseline,
+  sem novo download de 412 MB); janela verificada e exe oficial substituído (hash igual).
+- **Lição/ação:** visibilidade de ferramenta de orientação não segue o modo — segue a
+  necessidade. Rodar pela UI e conferir "0 falhas" é a confirmação manual pendente.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

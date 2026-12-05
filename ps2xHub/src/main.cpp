@@ -34,6 +34,23 @@
 #include "ps2recomp/ps2_recompiler.h"
 #endif
 
+#if defined(PS2X_HUB_HAS_TESTS)
+#include "MiniTest.h"
+extern void register_code_generator_tests();
+extern void register_r5900_decoder_tests();
+extern void register_elf_analyzer_tests();
+extern void register_pad_input_tests();
+extern void register_ps2_runtime_io_tests();
+extern void register_ps2_runtime_kernel_tests();
+extern void register_ps2_runtime_interrupt_tests();
+extern void register_ps2_memory_tests();
+extern void register_ps2_gs_tests();
+extern void register_ps2_sif_rpc_tests();
+extern void register_ps2_sif_dma_tests();
+extern void register_ps2_recompiler_tests();
+extern void register_ps2_runtime_expansion_tests();
+#endif
+
 #if defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
@@ -72,6 +89,22 @@ public:
     int sync() override {
         std::lock_guard<std::mutex> lock(m_mutex);
         std::string line = str();
+        // Remove sequências ANSI (cores do MiniTest) para o log ficar legível.
+        std::string cleaned;
+        cleaned.reserve(line.size());
+        for (std::size_t i = 0; i < line.size(); ++i) {
+            if (line[i] == '\x1b') {
+                std::size_t j = i + 1;
+                if (j < line.size() && line[j] == '[') {
+                    ++j;
+                    while (j < line.size() && !(line[j] >= '@' && line[j] <= '~')) ++j;
+                    i = j;
+                }
+                continue;
+            }
+            cleaned.push_back(line[i]);
+        }
+        line.swap(cleaned);
         if (!line.empty() && line.back() == '\n') line.pop_back();
         if (!line.empty()) {
             m_logs.push_back(line);
@@ -126,6 +159,10 @@ struct HubUiState {
     // Recompilação (F3b)
     std::atomic<int> recompStatus{static_cast<int>(AnalysisStatus::Idle)};
     std::atomic<std::size_t> recompFileCount{0};
+
+    // Diagnostics (F4b)
+    std::atomic<int> diagStatus{static_cast<int>(AnalysisStatus::Idle)};
+    std::atomic<int> diagFailed{0};
 
     // Análise (F2b1): job único em thread; UI nunca chama a lib no frame.
     std::atomic<bool> busy{false};
@@ -287,6 +324,44 @@ void StartRecompilation(HubUiState& state) {
         } catch (...) {
             state.recompStatus.store(static_cast<int>(AnalysisStatus::Failed));
         }
+        state.busy.store(false);
+    });
+}
+#endif
+
+#if defined(PS2X_HUB_HAS_TESTS)
+// Diagnostics (F4b): registra as 13 suítes (o Studio registra só 2) e roda na thread.
+// MiniTest usa um mapa estático por nome de suíte: registrar de novo sobrescreve a mesma
+// chave, então rodar várias vezes é seguro.
+void StartDiagnostics(HubUiState& state) {
+    if (state.busy.exchange(true)) return;
+    state.diagStatus.store(static_cast<int>(AnalysisStatus::Running));
+    state.worker = std::async(std::launch::async, [&state]() {
+        int failed = -1;
+        try {
+            register_code_generator_tests();
+            register_r5900_decoder_tests();
+            register_elf_analyzer_tests();
+            register_pad_input_tests();
+            register_ps2_runtime_io_tests();
+            register_ps2_runtime_kernel_tests();
+            register_ps2_runtime_interrupt_tests();
+            register_ps2_memory_tests();
+            register_ps2_gs_tests();
+            register_ps2_sif_rpc_tests();
+            register_ps2_sif_dma_tests();
+            register_ps2_recompiler_tests();
+            register_ps2_runtime_expansion_tests();
+            failed = MiniTest::Run();
+        } catch (const std::exception& e) {
+            std::lock_guard<std::mutex> lock(state.mutex);
+            state.logs.push_back(std::string("[Hub] exceção no diagnóstico: ") + e.what());
+            state.logVersion.fetch_add(1);
+        } catch (...) {
+        }
+        state.diagFailed.store(failed);
+        state.diagStatus.store(failed < 0 ? static_cast<int>(AnalysisStatus::Failed)
+                                          : static_cast<int>(AnalysisStatus::Done));
         state.busy.store(false);
     });
 }
@@ -916,6 +991,32 @@ void DrawSettingsWindow(HubUiState& state) {
         sizeChanged |= ImGui::SliderInt(lang.Tr("win_width_label"), &winW, 960, 2560);
         sizeChanged |= ImGui::SliderInt(lang.Tr("win_height_label"), &winH, 600, 1440);
         if (sizeChanged) lang.SetWindowSize(winW, winH);
+    }
+
+    // Diagnóstico visível nos dois modos: é bússola de quem está começando, não luxo do avançado.
+    {
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Text("%s", lang.Tr("diagnostics_title"));
+#if defined(PS2X_HUB_HAS_TESTS)
+        const int diagStatus = state.diagStatus.load();
+        const bool diagRunning = diagStatus == static_cast<int>(AnalysisStatus::Running);
+        if (diagRunning) ImGui::BeginDisabled();
+        if (ImGui::Button(diagRunning ? lang.Tr("diagnostics_running") : lang.Tr("diagnostics_run"),
+                          ImVec2(220, 34))) {
+            StartDiagnostics(state);
+        }
+        if (diagRunning) ImGui::EndDisabled();
+        if (diagStatus == static_cast<int>(AnalysisStatus::Done)) {
+            ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), lang.Tr("diagnostics_result"),
+                               state.diagFailed.load());
+        } else if (diagStatus == static_cast<int>(AnalysisStatus::Failed)) {
+            ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s",
+                               lang.Tr("diagnostics_result"), state.diagFailed.load());
+        }
+#else
+        ImGui::TextDisabled("%s", lang.Tr("diagnostics_unavailable"));
+#endif
     }
 
     ImGui::Spacing();

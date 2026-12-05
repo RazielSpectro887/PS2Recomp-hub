@@ -161,8 +161,15 @@ Toda string nova nasce nos dois idiomas. Chave sem tradução cai para pt-BR.
 3. **F2b — Análise:** job em thread, resumo amigável, lista de funções no Passo 3.
 4. **F3a — Ajustes simples + ConfigService** (round-trip sem perda, §5 da ANÁLISE).
 5. **F3b — Recompilar + resultado** com preview do código real.
-6. **F4 — Avançado completo:** patches/mmio/jump tables/TOML cru/diagnostics/settings.
-7. **F5 — Pacote** e publicação v0.1.
+6. **F4b.1 — Tutorial do modo Avançado** (decisão do usuário, 05/12/2026): na primeira
+   ativação do Avançado, uma janela de boas-vindas dispensável explica cada área nova em
+   linguagem simples (estratégias/patches no Passo 3, TOML cru e flags no Passo 4,
+   diagnósticos); tooltips explicativos nos controles avançados e um **Glossário** no menu
+   Ajuda com 1–2 frases por termo (stub, skip, patch, mmio, jump table, CSV, diagnostics).
+   Estado "já vi" persistido — nunca reexibir sem a pessoa pedir. Diagnostics fica visível
+   nos **dois** modos (é bússola de quem está começando, não luxo do avançado).
+7. **F4 — Avançado completo:** patches/mmio/jump tables/TOML cru/diagnostics/settings.
+8. **F5 — Pacote** e publicação v0.1.
 
 ---
 

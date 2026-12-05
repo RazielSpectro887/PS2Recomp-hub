@@ -165,6 +165,14 @@ void LanguageManager::Init(const std::string& settingsPath) {
         {"win_width_label", {"Largura inicial", "Initial width"}},
         {"win_height_label", {"Altura inicial", "Initial height"}},
         {"settings_close", {"Fechar", "Close"}},
+        {"diagnostics_title", {"Diagnóstico do sistema", "System diagnostics"}},
+        {"diagnostics_run", {"Rodar diagnóstico", "Run diagnostics"}},
+        {"diagnostics_running", {"Rodando...", "Running..."}},
+        {"diagnostics_result",
+         {"Diagnóstico concluído: %d falhas (detalhes no log dos passos 2/5).",
+          "Diagnostics complete: %d failures (details in the step 2/5 log)."}},
+        {"diagnostics_unavailable",
+         {"Diagnóstico indisponível neste build.", "Diagnostics unavailable in this build."}},
     };
 
     m_current = Language::PtBR;

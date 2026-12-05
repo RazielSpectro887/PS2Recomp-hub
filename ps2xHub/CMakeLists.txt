@@ -67,6 +67,13 @@ if(TARGET ps2_recomp_lib AND TARGET ps2_analyzer_lib)
     target_compile_definitions(ps2xHub PRIVATE PS2X_HUB_LINKED_LIBS=1)
 endif()
 
+# Diagnostics (F4b): usa a MESMA biblioteca de testes do ps2x_tests/ps2xStudio.
+if(TARGET ps2_test_lib)
+    target_link_libraries(ps2xHub PRIVATE ps2_test_lib)
+    target_include_directories(ps2xHub PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/../ps2xTest/include")
+    target_compile_definitions(ps2xHub PRIVATE PS2X_HUB_HAS_TESTS=1)
+endif()
+
 if(WIN32)
     target_link_libraries(ps2xHub PRIVATE SDL2::SDL2main comdlg32 shell32)
     # Copia a DLL do SDL para a pasta do executável ao final do build.
