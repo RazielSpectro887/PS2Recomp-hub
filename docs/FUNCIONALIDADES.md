@@ -217,7 +217,8 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         e aplicado na inicialização (antes da janela).
       - **F4b Diagnostics (05/12/2026):** seção de diagnóstico nas Configurações, **visível nos
         dois modos** (decisão do usuário), rodando as **13 suítes** do `ps2_test_lib` em thread
-        com códigos ANSI removidos do log. Resultado esperado: 263 testes, 0 falhas.
+        com códigos ANSI removidos do log. Resultado esperado: 263 testes, 0 falhas. Os nomes
+        dos testes que falharem são capturados do log da rodada e listados no próprio painel.
 - [ ] F2 — abrir ELF → analisar → Explorer/Inspector/Logs.
 - [ ] F3 — config/stubs/skip/patches/CSV/preview/recompilar.
 - [ ] F4 — diagnostics completo, settings, PT-BR.

@@ -163,6 +163,7 @@ struct HubUiState {
     // Diagnostics (F4b)
     std::atomic<int> diagStatus{static_cast<int>(AnalysisStatus::Idle)};
     std::atomic<int> diagFailed{0};
+    std::vector<std::string> diagFailures;  // nomes dos testes que falharam (protegido por mutex)
 
     // Análise (F2b1): job único em thread; UI nunca chama a lib no frame.
     std::atomic<bool> busy{false};
@@ -338,6 +339,12 @@ void StartDiagnostics(HubUiState& state) {
     state.diagStatus.store(static_cast<int>(AnalysisStatus::Running));
     state.worker = std::async(std::launch::async, [&state]() {
         int failed = -1;
+        std::size_t logStart = 0;
+        {
+            std::lock_guard<std::mutex> lock(state.mutex);
+            logStart = state.logs.size();
+            state.diagFailures.clear();
+        }
         try {
             register_code_generator_tests();
             register_r5900_decoder_tests();
@@ -359,6 +366,39 @@ void StartDiagnostics(HubUiState& state) {
             state.logVersion.fetch_add(1);
         } catch (...) {
         }
+        // Captura os nomes dos testes que falharam nesta rodada (linhas [Run]/[Failed]
+            // do MiniTest, já sem ANSI) para exibir no painel de configurações.
+            std::lock_guard<std::mutex> lock(state.mutex);
+            std::string currentTest;
+            for (std::size_t i = logStart; i < state.logs.size(); ++i) {
+                const std::string& line = state.logs[i];
+                const std::size_t runPos = line.find("[Run]:");
+                if (runPos != std::string::npos) {
+                    currentTest = line.substr(runPos + 6);
+                    const std::size_t failedPos = currentTest.find("[Failed]");
+                    const std::size_t passedPos = currentTest.find("[Passed]");
+                    const std::size_t cut = failedPos != std::string::npos
+                                                ? failedPos
+                                                : (passedPos != std::string::npos ? passedPos
+                                                                                : std::string::npos);
+                    if (cut != std::string::npos) currentTest = currentTest.substr(0, cut);
+                    while (!currentTest.empty() &&
+                           (currentTest.back() == ' ' || currentTest.back() == '\t')) {
+                        currentTest.pop_back();
+                    }
+                }
+                if (line.find("[Failed]") != std::string::npos && !currentTest.empty()) {
+                    std::string entry = currentTest;
+                    if (i + 1 < state.logs.size()) {
+                        const std::string& reason = state.logs[i + 1];
+                        const std::size_t dash = reason.find('-');
+                        if (dash != std::string::npos && dash < 12) {
+                            entry += " — " + reason.substr(dash + 1);
+                        }
+                    }
+                    state.diagFailures.push_back(entry);
+                }
+            }
         state.diagFailed.store(failed);
         state.diagStatus.store(failed < 0 ? static_cast<int>(AnalysisStatus::Failed)
                                           : static_cast<int>(AnalysisStatus::Done));
@@ -1013,6 +1053,16 @@ void DrawSettingsWindow(HubUiState& state) {
         } else if (diagStatus == static_cast<int>(AnalysisStatus::Failed)) {
             ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s",
                                lang.Tr("diagnostics_result"), state.diagFailed.load());
+        }
+        {
+            std::vector<std::string> failures;
+            {
+                std::lock_guard<std::mutex> lock(state.mutex);
+                failures = state.diagFailures;
+            }
+            for (const std::string& failure : failures) {
+                ImGui::TextColored(ImVec4(1.0f, 0.60f, 0.35f, 1.0f), "- %s", failure.c_str());
+            }
         }
 #else
         ImGui::TextDisabled("%s", lang.Tr("diagnostics_unavailable"));

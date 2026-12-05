@@ -292,6 +292,18 @@
   estado de primeira execução; a UI estava ociosa, sem jobs rodando), sem alteração de código.
   A captura do nome do teste falho entra na próxima medida para uma reocorrência ser identificável.
 
+### 🟢 F4b.1 nome do teste falho visível no painel (05/12/2026)
+- **Tipo:** 🟢 acerto (com 🔴 de edição pego na revisão)
+- **Contexto:** lição da falha pontual não isolada — sem o nome do teste, toda explicação é hipótese.
+- **Evidência:** a thread de diagnóstico agora varre o log da rodada (a partir do índice inicial),
+  extrai `[Run]`/`[Failed]` + motivo seguinte e guarda em `diagFailures`; as Configurações listam
+  os nomes sob o resultado. Build exit 0, janela maximizada, oficial substituído (hash igual).
+- **🔴 Erro de edição pego na revisão:** o encaixe inicial duplicou um bloco `catch` dentro da
+  função — detectado lendo a função **antes** de compilar e corrigido na hora; nenhum binário
+  quebrado chegou a ser gerado por esse trecho.
+- **Lição/ação:** após editar função longa com blocos try/catch, reler o trecho inteiro antes
+  de compilar; e falha sem nome não se explica — se captura.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
