@@ -1,3 +1,5 @@
+![PS2Recomp Hub — a interface que faltava](assets/divulgacao/arte-1b-interface.png)
+
 ## PS2Recomp Hub — interface desktop para o PS2Recomp
 
 > **Este fork adiciona o PS2Recomp Hub** ao [PS2Recomp](https://github.com/ran-j/PS2Recomp), de **ran-j**:

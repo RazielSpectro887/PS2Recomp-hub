@@ -432,6 +432,8 @@
 - **Evidência:** nova `arte-1b-interface.png` gerada pelo mesmo script: terminal de código bruto
   à esquerda, setas de fluxo ao centro e a janela do Hub com os 5 passos à direita, celeiro ao
   fundo; conferência visual aprovada. Cópia em Downloads para escolha do usuário.
+  **Escolhida pelo usuário como uma das artes oficiais do projeto** — embedada no topo do
+  README da branch `hub`.
 - **Lição/ação:** arte de divulgação boa conta a proposta em 2 segundos — antes/depois fala mais
   que engrenagem sozinha.
 
