@@ -520,7 +520,8 @@
   `LoadHubFonts` carrega a fonte escolhida e **mescla** a CJK do Windows
   (`msyh.ttc`/`simsun.ttc`, faixas CJK explícitas no atlas) na inicialização e na reconstrução
   por troca de fonte/tamanho; build exit 0 e janela maximizada com `language=zh-CN` semeado.
-- **Lição/ação:** confirmação visual dos glifos é manual do usuário (alternar para 简体中文).
+- **Lição/ação:** confirmação visual dos glifos feita pelo usuário em 05/12/2026 —
+  pacote de idiomas (pt-PT/es/zh + etiquetas) aprovado: "funcionou muito bem".
   Idioma novo daqui pra frente = overlay + (se preciso) faixa de glifos — a estrutura já suporta.
   Nomes dos idiomas no menu: os quatro em alfabeto latino são **fixos na forma nativa**
   (Português (Brasil), Português (Portugal), English, Español) em qualquer idioma selecionado;
