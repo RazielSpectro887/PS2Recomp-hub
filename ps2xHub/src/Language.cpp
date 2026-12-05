@@ -134,6 +134,24 @@ void LanguageManager::Init(const std::string& settingsPath) {
         {"config_failed", {"Falha ao salvar a configuração.", "Failed to save the configuration."}},
         {"adjust_applied",
          {"%zu estratégias serão aplicadas.", "%zu strategies will be applied."}},
+        {"recompile_hint",
+         {"Agora o jogo vira código C++ nativo, função por função. "
+          "Pode levar alguns minutos em jogos grandes.",
+          "Now the game becomes native C++ code, function by function. "
+          "It may take a few minutes on large games."}},
+        {"recompile_now", {"Recompilar agora", "Recompile now"}},
+        {"recompile_running", {"Recompilando...", "Recompiling..."}},
+        {"recompile_done",
+         {"Recompilação concluída: %zu arquivos gerados.", "Recompilation complete: %zu files generated."}},
+        {"recompile_failed",
+         {"A recompilação falhou. Veja o log para o motivo.",
+          "Recompilation failed. See the log for the reason."}},
+        {"save_first",
+         {"Salve a configuração no passo 4 antes de recompilar.",
+          "Save the configuration in step 4 before recompiling."}},
+        {"open_output", {"Abrir pasta de saída", "Open output folder"}},
+        {"status_recompiling", {"Recompilando o jogo...", "Recompiling the game..."}},
+        {"status_recomp_done", {"Recompilação concluída.", "Recompilation complete."}},
     };
 
     m_current = Language::PtBR;

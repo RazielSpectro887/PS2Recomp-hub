@@ -230,6 +230,19 @@
 - **Lição/ação:** conferir manualmente o `config.toml` gerado ao lado do exe após salvar
   com estratégias trocadas; a recompilação em si é a F3b.
 
+### 🟢/🔴 F3b recompilação no Passo 5 — dois erros de compilação nossos, corrigidos (05/12/2026)
+- **Tipo:** 🟢 acerto com 🔴 erros de compilação no caminho
+- **Contexto:** `StartRecompilation` em thread (mesma trava `busy` da análise), contagem de
+  `.cpp` gerados na própria thread, teto de 10 mil linhas no histórico de log.
+- **Erros:** (1) `DrawLogs(const)` não podia travar o mutex — assinatura virou não-const;
+  (2) argumento padrão repetido na definição — removido da definição. Ambos identificados
+  na hora pelo compilador e corrigidos antes de qualquer verificação de janela.
+- **Evidência:** build integrado exit 0 após as correções; janela maximizada verificada
+  no integrado. Cópia para `build_hub\Release` **pendente** (arquivo em uso pelo teste
+  manual do usuário) — pela política, só substitui com o programa fechado.
+- **Lição/ação:** nunca declarar verificado com base em exe antigo — conferir exit do build
+  + horário/tamanho do binário (o erro `ImClamp` quase gerou um falso verde assim).
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

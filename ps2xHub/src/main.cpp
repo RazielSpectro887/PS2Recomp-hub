@@ -40,6 +40,7 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <objbase.h>
+#include <shellapi.h>
 #include <shlobj.h>
 #endif
 
@@ -73,6 +74,11 @@ public:
         if (!line.empty() && line.back() == '\n') line.pop_back();
         if (!line.empty()) {
             m_logs.push_back(line);
+            // Proteção de memória: recompilações grandes podem gerar dezenas de milhares
+            // de linhas; mantemos só a janela recente.
+            if (m_logs.size() > 10000) {
+                m_logs.erase(m_logs.begin(), m_logs.begin() + 5000);
+            }
             m_version.fetch_add(1);
         }
         str("");
@@ -112,6 +118,10 @@ struct HubUiState {
     std::string configPath;
     bool configSaved = false;
     std::string configError;
+
+    // Recompilação (F3b)
+    std::atomic<int> recompStatus{static_cast<int>(AnalysisStatus::Idle)};
+    std::atomic<std::size_t> recompFileCount{0};
 
     // Análise (F2b1): job único em thread; UI nunca chama a lib no frame.
     std::atomic<bool> busy{false};
@@ -232,6 +242,52 @@ bool SaveHubConfig(HubUiState& state) {
 }
 #endif
 
+#if defined(PS2X_HUB_LINKED_LIBS)
+// Recompilação (F3b): roda PS2Recompiler em thread com o config já salvo.
+// Ao concluir, conta os .cpp gerados na pasta de saída (na própria thread).
+void StartRecompilation(HubUiState& state) {
+    if (state.busy.exchange(true)) return;
+    state.recompStatus.store(static_cast<int>(AnalysisStatus::Running));
+    state.recompFileCount.store(0);
+    const std::string configPath = state.configPath;
+    const std::string outputPath = state.outputBuffer;
+    state.worker = std::async(std::launch::async, [&state, configPath, outputPath]() {
+        try {
+            ps2recomp::PS2Recompiler recompiler(configPath);
+            bool ok = false;
+            if (recompiler.initialize() && recompiler.recompile()) {
+                recompiler.generateOutput();
+                ok = true;
+            }
+            if (ok) {
+                std::size_t count = 0;
+                std::error_code ec;
+                for (const auto& entry :
+                     std::filesystem::recursive_directory_iterator(outputPath, ec)) {
+                    if (entry.is_regular_file(ec) && entry.path().extension() == ".cpp") {
+                        ++count;
+                    }
+                }
+                state.recompFileCount.store(count);
+                state.recompStatus.store(static_cast<int>(AnalysisStatus::Done));
+            } else {
+                state.recompStatus.store(static_cast<int>(AnalysisStatus::Failed));
+            }
+        } catch (const std::exception& e) {
+            {
+                std::lock_guard<std::mutex> lock(state.mutex);
+                state.logs.push_back(std::string("[Hub] exceção na recompilação: ") + e.what());
+                state.logVersion.fetch_add(1);
+            }
+            state.recompStatus.store(static_cast<int>(AnalysisStatus::Failed));
+        } catch (...) {
+            state.recompStatus.store(static_cast<int>(AnalysisStatus::Failed));
+        }
+        state.busy.store(false);
+    });
+}
+#endif
+
 bool ValidateElf(const std::string& path, ElfInfo& info) {
     info = ElfInfo{};
     info.path = path;
@@ -319,11 +375,20 @@ void DrawSidebar(HubUiState& state) {
 
     const bool analysisDone =
         state.analysisStatus.load() == static_cast<int>(AnalysisStatus::Done);
+    const bool recompDone =
+        state.recompStatus.load() == static_cast<int>(AnalysisStatus::Done);
 
     for (int step = 0; step < 5; ++step) {
         const bool done = (step == 0 && state.elf.valid) || (step == 1 && analysisDone) ||
-                          (step == 3 && state.configSaved);
-        const bool unlocked = step == 0 || (step == 1 ? state.elf.valid : analysisDone);
+                          (step == 3 && state.configSaved) || (step == 4 && recompDone);
+        bool unlocked = analysisDone;
+        if (step == 0) {
+            unlocked = true;
+        } else if (step == 1) {
+            unlocked = state.elf.valid;
+        } else if (step == 4) {
+            unlocked = analysisDone && state.configSaved;
+        }
         const bool current = state.currentStep == step;
 
         if (done) {
@@ -411,6 +476,8 @@ void DrawStepPickGame(HubUiState& state) {
     }
 }
 
+void DrawLogs(HubUiState& state, float height = 190.0f);
+
 void DrawStepAnalyze(HubUiState& state) {
     auto& lang = ps2xhub::Lang();
     const int status = state.analysisStatus.load();
@@ -456,9 +523,11 @@ void DrawStepAnalyze(HubUiState& state) {
 
     ImGui::Spacing();
     ImGui::Separator();
+    DrawLogs(state);
+}
 
-    // Log técnico (captura de cout/cerr) — recolhido em espírito no modo simples:
-    // últimas linhas, sempre acessível para diagnóstico.
+void DrawLogs(HubUiState& state, float height) {
+    // Log técnico (captura de cout/cerr): últimas linhas, sempre acessível p/ diagnóstico.
     std::vector<std::string> lines;
     {
         std::lock_guard<std::mutex> lock(state.mutex);
@@ -466,7 +535,7 @@ void DrawStepAnalyze(HubUiState& state) {
         const std::size_t begin = state.logs.size() > maxLines ? state.logs.size() - maxLines : 0;
         lines.assign(state.logs.begin() + static_cast<long>(begin), state.logs.end());
     }
-    ImGui::BeginChild("Logs", ImVec2(0, 190), true);
+    ImGui::BeginChild("Logs", ImVec2(0, height), true);
     for (const std::string& line : lines) {
         ImGui::TextUnformatted(line.c_str());
     }
@@ -474,6 +543,53 @@ void DrawStepAnalyze(HubUiState& state) {
         ImGui::SetScrollHereY(1.0f);
     }
     ImGui::EndChild();
+}
+
+void DrawStepRecompile(HubUiState& state) {
+    auto& lang = ps2xhub::Lang();
+    const int recompStatus = state.recompStatus.load();
+
+    ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr("step_recompile"));
+    ImGui::Separator();
+    ImGui::TextWrapped("%s", lang.Tr("recompile_hint"));
+    ImGui::Spacing();
+
+#if defined(PS2X_HUB_LINKED_LIBS)
+    if (!state.configSaved) {
+        ImGui::TextDisabled("%s", lang.Tr("save_first"));
+    } else if (state.busy.load()) {
+        ImGui::BeginDisabled();
+        ImGui::Button(lang.Tr("recompile_running"), ImVec2(280, 40));
+        ImGui::EndDisabled();
+        const float t = static_cast<float>(SDL_GetTicks()) / 1000.0f;
+        const float frac = 0.5f + 0.5f * std::sin(t * 2.0f);
+        ImGui::ProgressBar(frac, ImVec2(320, 0));
+    } else {
+        if (ImGui::Button(lang.Tr("recompile_now"), ImVec2(280, 40))) {
+            StartRecompilation(state);
+        }
+    }
+
+    ImGui::Spacing();
+    if (recompStatus == static_cast<int>(AnalysisStatus::Done)) {
+        ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), lang.Tr("recompile_done"),
+                           state.recompFileCount.load());
+#if defined(_WIN32)
+        ImGui::Spacing();
+        if (ImGui::Button(lang.Tr("open_output"), ImVec2(240, 36))) {
+            ShellExecuteA(nullptr, "open", state.outputBuffer, nullptr, nullptr, SW_SHOWNORMAL);
+        }
+#endif
+    } else if (recompStatus == static_cast<int>(AnalysisStatus::Failed)) {
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("recompile_failed"));
+    }
+#else
+    ImGui::TextDisabled("%s", lang.Tr("recompile_failed"));
+#endif
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    DrawLogs(state);
 }
 
 std::string LowerAscii(std::string text) {
@@ -764,6 +880,8 @@ void DrawMainWindow(HubUiState& state, float fps) {
         DrawStepFunctions(state);
     } else if (state.currentStep == 3) {
         DrawStepAdjust(state);
+    } else if (state.currentStep == 4) {
+        DrawStepRecompile(state);
     } else {
         DrawStepPlaceholder(state, state.currentStep);
     }
@@ -778,8 +896,13 @@ void DrawMainWindow(HubUiState& state, float fps) {
 
     ImGui::BeginChild("StatusBar", ImVec2(0, footerHeight), true);
     const int statusCode = state.analysisStatus.load();
+    const int recompCode = state.recompStatus.load();
     const char* statusText = lang.Tr("status_pick");
-    if (statusCode == static_cast<int>(AnalysisStatus::Running)) {
+    if (recompCode == static_cast<int>(AnalysisStatus::Running)) {
+        statusText = lang.Tr("status_recompiling");
+    } else if (recompCode == static_cast<int>(AnalysisStatus::Done)) {
+        statusText = lang.Tr("status_recomp_done");
+    } else if (statusCode == static_cast<int>(AnalysisStatus::Running)) {
         statusText = lang.Tr("status_analyzing");
     } else if (statusCode == static_cast<int>(AnalysisStatus::Done)) {
         statusText = lang.Tr("status_analysis_done");
