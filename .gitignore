@@ -18,3 +18,12 @@ ps2xRuntime/include/ps2_recompiled_stubs.h
 ps2xRuntime/src/runner/ps2_recompiled_functions.cpp
 ps2xRuntime/src/runner/register_functions.cpp
 ps2xRuntime/output
+
+# PS2Recomp Hub
+/build_base/
+/build_hub/
+/build_integrated/
+/build_offcheck/
+hub_settings.ini
+studio_settings.ini
+output/

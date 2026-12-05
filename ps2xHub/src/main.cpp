@@ -1,0 +1,403 @@
+// PS2Recomp Hub — F2a: shell guiado em passos + Passo 1 (escolher/validar o ELF).
+// Modo Simples por padrão; modo Avançado é superconjunto visível no topo, com explicação
+// ao passar o mouse. Nenhuma função do PS2Recomp é executada ainda (análise vem na F2b).
+#include "imgui.h"
+#include "imgui_impl_opengl3.h"
+#include "imgui_impl_sdl2.h"
+
+#include "Language.hpp"
+
+#include <SDL.h>
+#include <SDL_opengl.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdint>
+#include <fstream>
+#include <string>
+
+#if defined(PS2X_HUB_LINKED_LIBS)
+#include "ps2recomp/elf_analyzer.h"
+#include "ps2recomp/ps2_recompiler.h"
+#endif
+
+#if defined(_WIN32)
+#ifndef WIN32_LEAN_AND_MEAN
+#define WIN32_LEAN_AND_MEAN
+#endif
+#include <windows.h>
+#include <commdlg.h>
+#endif
+
+namespace {
+
+struct ElfInfo {
+    std::string path;
+    std::string fileName;
+    std::uint64_t size = 0;
+    std::uint32_t magic = 0;
+    bool valid = false;
+    bool attempted = false;
+};
+
+struct HubUiState {
+    int currentStep = 0;  // 0..4
+    bool showAbout = true;
+    ElfInfo elf;
+#if !defined(_WIN32)
+    char pathBuffer[1024] = "";
+#endif
+};
+
+bool ValidateElf(const std::string& path, ElfInfo& info) {
+    info = ElfInfo{};
+    info.path = path;
+    info.attempted = true;
+
+    const std::size_t slash = path.find_last_of("/\\");
+    info.fileName = (slash == std::string::npos) ? path : path.substr(slash + 1);
+
+    std::ifstream file(path, std::ios::binary | std::ios::ate);
+    if (!file) return false;
+    const std::streamoff size = file.tellg();
+    info.size = size > 0 ? static_cast<std::uint64_t>(size) : 0;
+    file.seekg(0);
+    unsigned char magic[4] = {0, 0, 0, 0};
+    file.read(reinterpret_cast<char*>(magic), 4);
+    info.magic = static_cast<std::uint32_t>(magic[0]) |
+                 (static_cast<std::uint32_t>(magic[1]) << 8) |
+                 (static_cast<std::uint32_t>(magic[2]) << 16) |
+                 (static_cast<std::uint32_t>(magic[3]) << 24);
+    info.valid = magic[0] == 0x7f && magic[1] == 'E' && magic[2] == 'L' && magic[3] == 'F';
+    return info.valid;
+}
+
+#if defined(_WIN32)
+bool PickElfFile(std::string& outPath) {
+    char buffer[MAX_PATH] = "";
+    OPENFILENAMEA ofn{};
+    ofn.lStructSize = sizeof(ofn);
+    ofn.hwndOwner = GetActiveWindow();
+    ofn.lpstrTitle = "PS2Recomp Hub";
+    ofn.lpstrFilter =
+        "Arquivos ELF (*.elf;*.77)\0*.elf;*.77\0Todos os arquivos (*.*)\0*.*\0";
+    ofn.lpstrFile = buffer;
+    ofn.nMaxFile = sizeof(buffer);
+    ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
+    if (GetOpenFileNameA(&ofn) != FALSE) {
+        outPath = buffer;
+        return true;
+    }
+    return false;
+}
+#endif
+
+const char* kStepKeys[5] = {"step_pick_game", "step_analyze", "step_functions", "step_adjust",
+                            "step_recompile"};
+
+void DrawModeToggle() {
+    auto& lang = ps2xhub::Lang();
+    const ImVec4 accent(0.20f, 0.50f, 0.85f, 1.0f);
+
+    const bool simpleSelected = !lang.IsAdvanced();
+    if (simpleSelected) ImGui::PushStyleColor(ImGuiCol_Button, accent);
+    if (ImGui::Button(lang.Tr("mode_simple"))) lang.SetMode(ps2xhub::UiMode::Simple);
+    if (simpleSelected) ImGui::PopStyleColor();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", lang.Tr("mode_simple_tip"));
+
+    ImGui::SameLine();
+    const bool advancedSelected = lang.IsAdvanced();
+    if (advancedSelected) ImGui::PushStyleColor(ImGuiCol_Button, accent);
+    if (ImGui::Button(lang.Tr("mode_advanced"))) lang.SetMode(ps2xhub::UiMode::Advanced);
+    if (advancedSelected) ImGui::PopStyleColor();
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", lang.Tr("mode_advanced_tip"));
+}
+
+void DrawSidebar(HubUiState& state) {
+    auto& lang = ps2xhub::Lang();
+
+    for (int step = 0; step < 5; ++step) {
+        const bool done = step == 0 && state.elf.valid;
+        const bool unlocked = step == 0 || state.elf.valid;
+        const bool current = state.currentStep == step;
+
+        if (done) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.35f, 0.95f, 0.45f, 1.0f));
+        } else if (!unlocked) {
+            ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.45f, 0.45f, 0.45f, 1.0f));
+        }
+
+        char label[128];
+        std::snprintf(label, sizeof(label), "%s", lang.Tr(kStepKeys[step]));
+        if (ImGui::Selectable(label, current, ImGuiSelectableFlags_AllowOverlap)) {
+            if (unlocked) state.currentStep = step;
+        }
+        if (done || !unlocked) ImGui::PopStyleColor();
+        if (!unlocked && ImGui::IsItemHovered()) {
+            ImGui::SetTooltip("%s", lang.Tr("locked_tip"));
+        }
+        if (current) ImGui::SetCursorPosX(ImGui::GetCursorPosX() + 4.0f);
+        ImGui::Spacing();
+    }
+}
+
+void DrawStepPickGame(HubUiState& state) {
+    auto& lang = ps2xhub::Lang();
+
+    ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr("step_pick_game"));
+    ImGui::Separator();
+    ImGui::TextWrapped("%s", lang.Tr("pick_hint"));
+    ImGui::Spacing();
+
+#if defined(_WIN32)
+    if (ImGui::Button(lang.Tr("pick_button"), ImVec2(340, 44))) {
+        std::string picked;
+        if (PickElfFile(picked)) ValidateElf(picked, state.elf);
+    }
+#else
+    ImGui::SetNextItemWidth(520);
+    if (ImGui::InputTextWithHint("##elfpath", "/caminho/do/jogo/SLUS_212.77", state.pathBuffer,
+                                 sizeof(state.pathBuffer),
+                                 ImGuiInputTextFlags_EnterReturnsTrue)) {
+        ValidateElf(state.pathBuffer, state.elf);
+    }
+#endif
+
+    ImGui::Spacing();
+    if (!state.elf.attempted) {
+        ImGui::TextDisabled("%s", lang.Tr("pick_none"));
+    } else if (state.elf.valid) {
+        ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), "%s", lang.Tr("pick_valid"));
+        ImGui::Text("%s", state.elf.fileName.c_str());
+        if (lang.IsAdvanced()) {
+            ImGui::TextDisabled("%s %llu bytes", lang.Tr("pick_size"),
+                                static_cast<unsigned long long>(state.elf.size));
+            ImGui::TextDisabled("%s 0x%08x", lang.Tr("pick_magic"), state.elf.magic);
+            ImGui::TextDisabled("%s", state.elf.path.c_str());
+        }
+    } else {
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("pick_invalid"));
+        if (!state.elf.fileName.empty()) ImGui::Text("%s", state.elf.fileName.c_str());
+    }
+
+#if defined(PS2X_HUB_LINKED_LIBS)
+    if (lang.IsAdvanced()) {
+        ImGui::Spacing();
+        ImGui::Separator();
+        const std::string clamped =
+            ps2recomp::PS2Recompiler::ClampFilenameLength("funcao_muito_longa_para_teste", ".cpp", 12);
+        const bool reliable =
+            ps2recomp::ElfAnalyzer::isReliableSymbolNameForHeuristics("sceCdRead");
+        ImGui::TextDisabled("%s", lang.Tr("linked_libs"), clamped.c_str(), reliable ? 1 : 0);
+    }
+#endif
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    if (!state.elf.valid) ImGui::BeginDisabled();
+    if (ImGui::Button(lang.Tr("continue_btn"), ImVec2(280, 38))) {
+        state.currentStep = 1;
+    }
+    if (!state.elf.valid) {
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+            ImGui::SetTooltip("%s", lang.Tr("continue_tip"));
+        }
+    }
+}
+
+void DrawStepPlaceholder(const HubUiState& state, int step) {
+    auto& lang = ps2xhub::Lang();
+    ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr(kStepKeys[step]));
+    ImGui::Separator();
+    ImGui::TextWrapped(lang.Tr("coming_soon"), lang.Tr(kStepKeys[step]));
+    (void)state;
+}
+
+void DrawMainWindow(HubUiState& state, float fps) {
+    auto& lang = ps2xhub::Lang();
+    ImGuiViewport* viewport = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(viewport->WorkPos);
+    ImGui::SetNextWindowSize(viewport->WorkSize);
+
+    ImGuiWindowFlags flags = ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoMove |
+                             ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoTitleBar |
+                             ImGuiWindowFlags_MenuBar;
+
+    if (!ImGui::Begin("PS2Recomp Hub", nullptr, flags)) {
+        ImGui::End();
+        return;
+    }
+
+    if (ImGui::BeginMenuBar()) {
+        if (ImGui::BeginMenu(lang.Tr("menu_file"))) {
+            ImGui::MenuItem(lang.Tr("menu_open_elf"), "Ctrl+O", false, false);
+            ImGui::MenuItem(lang.Tr("menu_save_config"), "Ctrl+S", false, false);
+            ImGui::Separator();
+            ImGui::MenuItem(lang.Tr("menu_exit"), "Alt+F4", false, false);
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu(lang.Tr("menu_language"))) {
+            if (ImGui::MenuItem(lang.Tr("lang_ptbr"), nullptr, !lang.IsEnglish())) {
+                lang.Set(ps2xhub::Language::PtBR);
+            }
+            if (ImGui::MenuItem(lang.Tr("lang_en"), nullptr, lang.IsEnglish())) {
+                lang.Set(ps2xhub::Language::En);
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu(lang.Tr("menu_help"))) {
+            ImGui::MenuItem(lang.Tr("menu_about"), nullptr, &state.showAbout);
+            ImGui::EndMenu();
+        }
+
+        // Toggle de modo: sempre visível no canto direito da barra de menus.
+        const float toggleWidth = 210.0f;
+        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - toggleWidth - 8.0f);
+        DrawModeToggle();
+        ImGui::EndMenuBar();
+    }
+
+    const float footerHeight = 30.0f;
+    const ImVec2 avail = ImGui::GetContentRegionAvail();
+    const float bodyHeight = avail.y - footerHeight - 4.0f;
+
+    const float sidebarW = std::clamp(avail.x * 0.22f, 180.0f, 260.0f);
+    ImGui::BeginChild("Sidebar", ImVec2(sidebarW, bodyHeight), true);
+    DrawSidebar(state);
+    ImGui::EndChild();
+
+    ImGui::SameLine();
+
+    ImGui::BeginChild("Content", ImVec2(0, bodyHeight), true);
+    if (state.currentStep == 0) {
+        DrawStepPickGame(state);
+    } else {
+        DrawStepPlaceholder(state, state.currentStep);
+    }
+
+    if (state.showAbout) {
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::TextWrapped("%s", lang.Tr("about_text"));
+    }
+    ImGui::EndChild();
+
+    ImGui::BeginChild("StatusBar", ImVec2(0, footerHeight), true);
+    ImGui::TextUnformatted(state.elf.valid ? lang.Tr("status_ready") : lang.Tr("status_pick"));
+    ImGui::SameLine();
+    const float fpsWidth = 110.0f;
+    ImGui::SetCursorPosX(ImGui::GetWindowWidth() - fpsWidth);
+    ImGui::TextDisabled("%.1f fps", fps);
+    ImGui::EndChild();
+
+    ImGui::End();
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    (void)argc;
+    (void)argv;
+
+    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) {
+        std::fprintf(stderr, "SDL_Init falhou: %s\n", SDL_GetError());
+        return 1;
+    }
+
+    std::string basePath;
+    if (char* base = SDL_GetBasePath()) {
+        basePath = base;
+        SDL_free(base);
+    }
+    ps2xhub::Lang().Init(basePath + "hub_settings.ini");
+
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+
+    // Tamanho inicial limitado ao monitor atual (funciona em qualquer resolução).
+    int initialW = 1280;
+    int initialH = 800;
+    SDL_DisplayMode displayMode{};
+    if (SDL_GetCurrentDisplayMode(0, &displayMode) == 0) {
+        if (displayMode.w > 0) initialW = displayMode.w < 1280 ? displayMode.w : 1280;
+        if (displayMode.h > 0) initialH = displayMode.h < 800 ? displayMode.h : 800;
+    }
+
+    SDL_Window* window = SDL_CreateWindow(
+        "PS2Recomp Hub", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
+        initialW, initialH,
+        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_MAXIMIZED |
+            SDL_WINDOW_ALLOW_HIGHDPI);
+    if (window) {
+        // Nunca menor que isto: o layout respira em qualquer monitor.
+        SDL_SetWindowMinimumSize(window, 960, 600);
+    }
+    if (!window) {
+        std::fprintf(stderr, "SDL_CreateWindow falhou: %s\n", SDL_GetError());
+        SDL_Quit();
+        return 1;
+    }
+
+    SDL_GLContext glContext = SDL_GL_CreateContext(window);
+    if (!glContext) {
+        std::fprintf(stderr, "SDL_GL_CreateContext falhou: %s\n", SDL_GetError());
+        SDL_DestroyWindow(window);
+        SDL_Quit();
+        return 1;
+    }
+    SDL_GL_MakeCurrent(window, glContext);
+    SDL_GL_SetSwapInterval(1);
+
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    io.IniFilename = nullptr;
+
+    if (!basePath.empty()) {
+        io.Fonts->AddFontFromFileTTF((basePath + "Font_1.ttf").c_str(), 18.0f);
+    }
+
+    ImGui::StyleColorsDark();
+
+    ImGui_ImplSDL2_InitForOpenGL(window, glContext);
+    ImGui_ImplOpenGL3_Init("#version 130");
+
+    HubUiState state;
+    bool done = false;
+
+    while (!done) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event) != 0) {
+            ImGui_ImplSDL2_ProcessEvent(&event);
+            if (event.type == SDL_QUIT) done = true;
+            if (event.type == SDL_DROPFILE && event.drop.file != nullptr) {
+                ValidateElf(event.drop.file, state.elf);
+                SDL_free(event.drop.file);
+            }
+        }
+
+        ImGui_ImplOpenGL3_NewFrame();
+        ImGui_ImplSDL2_NewFrame();
+        ImGui::NewFrame();
+
+        DrawMainWindow(state, io.Framerate);
+
+        ImGui::Render();
+        glViewport(0, 0, static_cast<int>(io.DisplaySize.x), static_cast<int>(io.DisplaySize.y));
+        glClearColor(0.08f, 0.08f, 0.08f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        SDL_GL_SwapWindow(window);
+    }
+
+    ImGui_ImplOpenGL3_Shutdown();
+    ImGui_ImplSDL2_Shutdown();
+    ImGui::DestroyContext();
+    SDL_GL_DeleteContext(glContext);
+    SDL_DestroyWindow(window);
+    SDL_Quit();
+    return 0;
+}

@@ -1,0 +1,186 @@
+# Registro do projeto — PS2Recomp Hub
+
+> **Conhecimento é poder. Conhecimento registrado é um poder ainda melhor.**
+> Este arquivo lista, em ordem cronológica, cada descoberta, erro, acerto e decisão do projeto,
+> com a evidência (comando, log, commit) e a lição aprendida. Nada se perde: nem o que deu
+> certo, nem o que deu errado.
+
+## Como usar
+
+- **Toda medida** adiciona uma entrada ao final, no formato abaixo, **antes** do commit dela.
+- Categorias: 🟢 acerto · 🔴 erro · 🔵 descoberta · 🟣 decisão.
+- Erro sem causa raiz registrada não está encerrado; acerto sem evidência é opinião.
+- Modelo de entrada:
+
+```md
+### YYYY-MM-DD — Título curto
+- **Tipo:** 🟢/🔴/🔵/🟣
+- **Contexto:** o que estávamos fazendo
+- **Evidência:** log/caminho/commit/tamanho observado
+- **Causa (se erro):** causa raiz, não o sintoma
+- **Lição/ação:** o que muda daqui para frente
+```
+
+---
+
+## 2026-12-05 — Fundação e análise
+
+### A pasta do 0.4 veio aninhada duas vezes
+- **Tipo:** 🔵 descoberta
+- **Contexto:** cópia inicial em `PS2Recomp Hub\PS2Recomp-0.4\PS2Recomp-0.4`
+- **Evidência:** 157 arquivos contados antes e depois do achatamento para a raiz do Hub.
+- **Lição/ação:** ZIP de Downloads ficou como backup pristine; a cópia da pasta é a de trabalho.
+
+### Decisão: pin na tag v0.4, não na `main`
+- **Tipo:** 🟣 decisão
+- **Contexto:** consulta a https://github.com/ran-j/PS2Recomp
+- **Evidência:** tag `v0.4` = commit `93e221f` (05/04/2026); `main` está **38 commits à frente**
+  (último push em 24/11/2026), incluindo multithread de recompilação (#128), analyzer modular
+  com scanner SCE (#130), pin do ELFIO por tag (#130) e rework do GS (#132).
+- **Lição/ação:** reprodutibilidade primeiro; upgrade para a `main` será plano próprio com
+  inventário refeito — nunca troca silenciosa no meio de um marco.
+
+### O PS2Recomp NÃO é emulador — e a GUI atual tem lacunas
+- **Tipo:** 🔵 descoberta
+- **Contexto:** leitura do código 0.4 (`ANALISE_INTERFACE.md`)
+- **Evidência:** libs separadas dos executáveis; `ps2_test_lib` criada "used by ps2xStudio";
+  preview C++ do Studio é esqueleto de opcodes (não é o código gerado); `SaveConfigTOML` do
+  Studio perde `ghidra_output`, patches, `[mmio]`, `[jump_tables]` e o Force Recompile;
+  Diagnostics do Studio registra só 2 das 13 suítes.
+- **Lição/ação:** o Hub expõe as libs reais sem remover nada; preview virá do `output/*.cpp`
+  real; config terá round-trip completo com teste campo a campo.
+
+## 2026-12-05 — Primeira build (baseline 0.4)
+
+### 🔴 Erro meu: valor `3.5` partido pelo PowerShell no configure
+- **Tipo:** 🔴 erro
+- **Contexto:** 1ª tentativa de configure com `-DCMAKE_POLICY_VERSION_MINIMUM=3.5`
+- **Evidência:** `Ignoring extra path ".5"`; CMake recebeu `"3"` e rejeitou.
+- **Causa:** a shell separou o argumento no ponto decimal.
+- **Lição/ação:** valores com ponto vão **entre aspas** no PowerShell.
+
+### 🔴 Erro upstream: ELFIO pinado por SHA com clone shallow
+- **Tipo:** 🔴 erro
+- **Contexto:** FetchContent do `ps2xRecomp` (`GIT_TAG 7d30a22…` + `GIT_SHALLOW TRUE`)
+- **Evidência:** `fatal: unable to read tree (7d30a22…)`; o commit existe no GitHub (16/08/2025).
+- **Causa:** clone raso traz só a ponta da branch; o SHA antigo não está nela.
+- **Lição/ação:** fornecer clone completo via `-DFETCHCONTENT_SOURCE_DIR_ELFIO` — zero edição
+  de fonte. (A `main` já corrigiu isso com pin por tag no PR #130.)
+
+### 🟢 Configure verde da baseline
+- **Tipo:** 🟢 acerto
+- **Evidência:** exit 0 em 702,6 s (a maior parte: download do raylib, ~412 MB);
+  as 11 dependências configuraram (ELFIO via override, fmt, toml11, libdwarf, rabbitizer,
+  raylib 5.5, ImGui docking, ImGuiColorTextEdit, imgui_club, ImGuiFileDialog, SDL2 2.32.10).
+- **Lição/ação:** avisos de depreciação do CMake 4.4.4 são inofensivos com a flag de política.
+
+### 🔴 `ps2xStudio` não compila contra dependências de hoje (drift)
+- **Tipo:** 🔴 erro
+- **Contexto:** build completa da baseline (Release, paralelo)
+- **Evidência:** 4/5 alvos verdes (`ps2_recomp` 1,3 MB, `ps2_analyzer` 0,76 MB,
+  `ps2EntryRunner` 1,0 MB, `ps2x_tests` 3,3 MB); Studio falha em `GUI.cpp`/`StyleManager.cpp`.
+- **Causa:** dependências **sem pin** (`docking`/`master`) andaram desde abr/2026:
+  ImGui renomeou `ImGuiCol_TabActive/Unfocused/UnfocusedActive` (aliases removidos) e o
+  ImGuiFileDialog trocou a API C++ (`Display/OpenDialog/IsOk` sumiram).
+- **Lição/ação:** nenhuma alteração nossa; Studio preservado intocado, conserto (pin de deps
+  ou patch) vira medida própria. O Hub nasce pinado justamente para não herdar esse problema.
+- **Bônus verde na mesma build:** `ps2x_tests` → **263 testes, 263 passaram, 0 falhas**.
+
+## 2026-12-05 — Spike do Hub (M0)
+
+### 🔴 `CL.exe` morreu (código -1) compilando o `SDL2_test`
+- **Tipo:** 🔴 erro
+- **Contexto:** build do spike com paralelismo total, escopo `ALL_BUILD`
+- **Evidência:** `error MSB6006: "CL.exe" foi encerrado com o código -1` em `SDL2_test.vcxproj`;
+  o mesmo SDL2 já tinha compilado na baseline.
+- **Causa:** crash transitório do compilador sob paralelismo total, agravado por compilar um
+  alvo auxiliar de que o spike não precisa.
+- **Lição/ação:** retrabalho aprovado — **só o alvo `ps2xHub`, 1 job por vez** → BUILD_EXIT=0,
+  janela "PS2Recomp Hub" viva, fechamento gracioso. Hipótese confirmada na prática.
+
+### 🟢 Snapshot Git criado (ponto de retorno)
+- **Tipo:** 🟢 acerto
+- **Evidência:** commit `04ca179`, 163 arquivos; identidade local herdada do Open Barnyad
+  (sem identidade global). `.gitignore` ganhou `/build_base/` e `/build_hub/`.
+- **Lição/ação:** rollback deixou de depender só do ZIP.
+
+## 2026-12-05 — Integração (E5), idiomas (E6) e shell (F2a)
+
+### 🟢 E5: Hub integrado com `PS2X_BUILD_HUB`, `OFF` reproduz o original
+- **Tipo:** 🟢 acerto
+- **Evidência:** commit `c901d6d`; build integrado verde linkando `ps2_recomp_lib` +
+  `ps2_analyzer_lib` com símbolos reais chamados (`ClampFilenameLength`,
+  `isReliableSymbolNameForHeuristics`); configure com `HUB=OFF` sem gerar o projeto.
+- **Lição/ação:** integração aditiva de 1 opção + 1 bloco; reverter = 1 arquivo.
+
+### 🟢 E6: sistema de idiomas pt-BR/en
+- **Tipo:** 🟢 acerto
+- **Evidência:** commit `9db5d33`; menu Idioma com troca imediata, persistência em
+  `hub_settings.ini`, fallback pt-BR, fonte `Font_1.ttf` (acentos) copiada ao lado do exe;
+  `language=en` semeado foi lido sem erro. Troca pelo clique aguarda confirmação manual.
+- **Lição/ação:** strings só por chave — idioma novo no futuro = nova tabela, zero retrabalho.
+
+### 🟢 F2a: shell guiado + Passo 1 + toggle de modos visível
+- **Tipo:** 🟢 acerto
+- **Evidência:** commit `b33ada8`; 5 passos com estados e motivos, toggle Simples|Avançado no
+  topo com tooltip (decisão do usuário: modo padrão Simples; Avançado = superconjunto para
+  entender mais), seletor nativo/arrastar-e-soltar com validação da assinatura ELF.
+- **Lição/ação:** seletor e toggle visuais aguardam confirmação manual do usuário.
+
+## 2026-12-05 — Disco, monitores e portabilidade
+
+### 🟣 Decisão: um local oficial só — `build_hub\Release`
+- **Tipo:** 🟣 decisão
+- **Contexto:** havia dois executáveis (spike antigo em `build_hub`, atual em `build_integrated`)
+- **Evidência:** commit `773f4cd`; exe verificado (hash idêntico) substituído no oficial;
+  `build_offcheck` apagado; árvore do spike removida mantendo só `Release` (185 MB → 3 MB).
+- **Lição/ação:** atualizar o oficial **só após verificação**; medir disco antes/depois de cada
+  medida; apagar árvore temporária na mesma medida em que é criada. Disco cheio = projeto parado.
+
+### 🔴 Erro meu: `ImClamp` não existe mais no ImGui atual
+- **Tipo:** 🔴 erro
+- **Contexto:** F2a.1 (janela responsiva) — sidebar proporcional usou `ImClamp`
+- **Evidência:** `error C3861: 'ImClamp': identificador não encontrado` (build 1);
+  o lançamento seguinte abriu o exe **anterior** — quase um falso verde.
+- **Causa:** API removida/renomeada na versão atual do ImGui.
+- **Lição/ação:** corrigido para `std::clamp` + `<algorithm>`; recompilado (exit 0) e
+  reverificado com o binário novo (tamanho/horário conferidos, não só o título da janela).
+
+### 🟢 F2a.1: janela maximizada e preparada para qualquer monitor
+- **Tipo:** 🟢 acerto
+- **Evidência:** commit `0953a4a`; `IsZoomed=True` verificado no exe integrado;
+  tamanho inicial limitado ao monitor, mínimo 960×600, sidebar proporcional (180–260 px),
+  `SDL_WINDOW_ALLOW_HIGHDPI`. **Cópia para o oficial pendente**: o exe estava em uso
+  (janela aberta pelo usuário testando) — substituição só quando ele fechar.
+- **Lição/ação:** fullscreen exclusivo nunca; maximizado em modo janela serve do notebook
+  ao ultrawide, com Alt-Tab funcionando.
+
+### 🔵 Descoberta: "funciona aqui" ≠ "funciona para qualquer um"
+- **Tipo:** 🔵 descoberta
+- **Contexto:** reflexão do usuário — monitores maiores/menores, GPU RTX 3060, CPU não-Intel
+- **Evidência:** Hub usa OpenGL 3.0 core e x64 genérico (sem AVX no código da interface);
+  caminhos relativos ao exe; nenhum caminho absoluto do dev no código.
+- **Lição/ação (pendências registradas):** empacotamento deve cuidar do runtime MSVC do
+  usuário final; caminhos com acento devem usar APIs largas (UTF-8); falha de contexto
+  OpenGL merece mensagem visível, não só `stderr`. Não dá para testar todo hardware aqui —
+  a defesa é o menor denominador comum moderno.
+
+### 🟣 Decisão: substituição do Studio só com certeza (paridade total)
+- **Tipo:** 🟣 decisão
+- **Evidência:** `docs/PLANOS/PLANO_02_INTERFACE.md` §8; protocolo em 5 passos (paridade →
+  build verde ON/OFF → aceite manual do usuário → sai do build padrão → remoção após v0.1
+  estável, em commit reversível).
+- **Lição/ação:** até lá, vale a regra geral — nada é removido nem escondido por padrão.
+
+---
+
+## Pendências conhecidas (não são erros, são fila)
+
+- [ ] Copiar o exe F2a.1 (maximizada/responsiva) para `build_hub\Release` — aguarda fechar a janela aberta.
+- [ ] Confirmação manual do usuário: troca de idioma pelo menu, seletor de arquivo, toggle de modos.
+- [ ] Consertar o `ps2xStudio` (pin de deps ou patch) — medida própria, quando fizer sentido.
+- [ ] F2b: análise real em thread (ElfAnalyzer) + lista de funções no Passo 3.
+- [ ] F3: ajustes + ConfigService round-trip; recompilar com preview do código real.
+- [ ] F4: modo Avançado completo (patches/mmio/jump tables/TOML cru), diagnostics 13 suítes, Settings com idioma.
+- [ ] F5: pacote Windows (runtime MSVC do usuário final incluso ou documentado) + publicação v0.1.
+- [ ] Upgrade para a `main` do upstream (38 commits) — plano próprio, com inventário refeito.

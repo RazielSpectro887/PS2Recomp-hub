@@ -1,0 +1,201 @@
+# Inventário de funcionalidades — PS2Recomp 0.4
+
+> **Regra permanente do PS2Recomp Hub:** nada deste inventário pode ser removido, renomeado ou
+> desativado. A interface nova (`ps2xHub`) é uma camada adicional. Cada item abaixo tem um
+> "onde continua acessível" e um "como verificar". Um marco só é concluído com todos os itens
+> verificados.
+
+Base: `PS2Recomp 0.4` (cópia de trabalho em `C:\Users\PDBD232\Documents\opencod\PS2Recomp Hub`;
+backup pristine em `C:\Users\PDBD232\Downloads\PS2Recomp-0.4.zip`).
+Upstream oficial: https://github.com/ran-j/PS2Recomp — pin `v0.4` (`93e221f`); ver `docs/UPSTREAM.md`.
+
+---
+
+## 1. Alvos de build (CMake)
+
+| Alvo | Tipo | Função | Preservação |
+|---|---|---|---|
+| `ps2_recomp` | executável | CLI do recompilador (`ps2_recomp <config.toml>`) | continua compilando e com o mesmo contrato |
+| `ps2_analyzer` | executável | CLI do analisador (`ps2_analyzer <elf> <toml>`) | continua compilando e com o mesmo contrato |
+| `ps2EntryRunner` | executável | Runner do runtime (janela raylib + `argv[1]`/`PS2X_DEFAULT_BOOT_ELF`) | continua compilando e executando |
+| `ps2x_tests` | executável | Suíte de testes nativa | continua compilando e verde |
+| `ps2xStudio` | executável | GUI atual (ImGui/SDL2/OpenGL) | **não é substituída nem apagada**; continua compilando e abrindo |
+| `ps2_recomp_lib` | biblioteca | Núcleo do recompilador | API pública mantida |
+| `rabbitizer` | biblioteca | Decodificador MIPS/R5900 vendorizado | mantida |
+| `ps2_analyzer_lib` | biblioteca | Núcleo do analisador | API pública mantida |
+| `ps2_runtime` | biblioteca | Runtime PS2 (memória, GS, VU, áudio, pad, IO, kernel) | API pública mantida |
+| `ps2_host_backend` | interface | Backend de host (raylib no desktop, Vita no VitaSDK) | mantido |
+| `ps2_test_lib` | biblioteca | Suporte aos testes (MiniTest) | mantida |
+| `imgui_lib` | biblioteca | ImGui + backends SDL2/OpenGL3 | mantida |
+| `imgui_colortextedit_lib` | biblioteca | Editor de texto com syntax highlight | mantida |
+| `imgui_filedialog_lib` | biblioteca | Diálogos de arquivo | mantida |
+| `imgui_memory_editor_lib` | interface | Visualizador de memória | mantida |
+
+Opções de configuração existentes: `PS2X_BUILD_RECOMP`, `PS2X_BUILD_RUNTIME`,
+`PS2X_BUILD_ANALYZER`, `PS2X_BUILD_TEST`, `PS2X_BUILD_STUDIO`,
+`PS2X_ENABLE_RUNNER_UNITY_BUILD`, `PS2X_RUNNER_UNITY_BUILD_BATCH_SIZE`,
+`PS2X_ENABLE_SCCACHE`, `PS2X_DEFAULT_BOOT_ELF` e as opções Vita (`PS2X_VITA_*`).
+
+**Adição planejada (não substitui nada):** `PS2X_BUILD_HUB` e o alvo `ps2xHub`.
+
+---
+
+## 2. Contratos de linha de comando
+
+| Comando | Argumentos | Saída/erro |
+|---|---|---|
+| `ps2_analyzer` | `<input_elf> <output_toml>` | gera TOML; retorna 1 com uso incorreto ou falha de análise |
+| `ps2_recomp` | `<config.toml>` | gera `output/*.cpp`; retorna 1 se inicializar/recompilar falhar |
+| `ps2x_tests` | nenhum | roda as 13 suítes; código de saída = nº de falhas |
+| `ps2EntryRunner` | `[elf]` opcional | usa `argv[1]`; sem argumento usa `PS2X_DEFAULT_BOOT_ELF`, se definido |
+| `ps2xStudio` | `[elf]` opcional | abre a GUI; se receber ELF, inicia análise |
+
+Nenhum argumento, mensagem de uso ou código de saída pode mudar.
+
+---
+
+## 3. APIs das bibliotecas
+
+### `ps2recomp::ElfAnalyzer` (ps2_analyzer_lib)
+- `explicit ElfAnalyzer(const std::string& elfPath)`
+- `bool analyze()`
+- `bool generateToml(const std::string& outputPath)`
+- `bool importGhidraMap(const std::string& csvPath)`
+- Heurísticas públicas: `isLibrarySymbolNameForHeuristics`, `isReliableSymbolNameForHeuristics`,
+  `isSystemSymbolNameForHeuristics`, `shouldAutoSkipNameForHeuristics`,
+  `shouldSkipSystemSymbolForHeuristics`, `findEntryFunctionIndexForHeuristics`,
+  `findFallbackEntryFunctionIndexForHeuristics`, `hasHardwareIOSignalForHeuristics`,
+  `hasLargeComplexMMISignalForHeuristics`, `hasSelfModifyingSignalForHeuristics`,
+  `shouldSkipForPatchDensityForHeuristics`, `detectJumpTablesForHeuristics`,
+  `findRecursiveFunctionsForHeuristics`.
+
+### `ps2recomp::PS2Recompiler` (ps2_recomp_lib)
+- `explicit PS2Recompiler(const std::string& configPath)`
+- `bool initialize()`
+- `bool recompile()`
+- `void generateOutput()`
+- `static StubTarget resolveStubTarget(const std::string& name)` — inclui `handler@0xADDR`,
+  `ret0`, `ret1`, `reta0`
+- `static size_t DiscoverAdditionalEntryPoints(...)`
+- `static size_t ResliceEntryFunctions(...)`
+- `static std::string ClampFilenameLength(...)`
+
+### `ps2recomp::ConfigManager` (ps2_recomp_lib)
+- `ConfigManager(const std::string& configPath)`
+- `RecompilerConfig loadConfig() const`
+- `void saveConfig(const RecompilerConfig& config) const`
+
+### `ps2recomp::RecompilerConfig` (campos preservados)
+`inputPath`, `outputPath`, `ghidraMapPath`, `singleFileOutput` (padrão `false`),
+`patchSyscalls` (`false`), `patchCop0` (`true`), `patchCache` (`true`),
+`skipFunctions`, `stubs` (`stubImplementations`), `patches` (mapa endereço → valor),
+`mmioByInstructionAddress`, `jumpTables`.
+
+---
+
+## 4. Runtime (`ps2_runtime`)
+
+- `PS2Runtime::initialize(title)`, `loadELF(path)`, `run()`, `registerAllFunctions(runtime)`.
+- Memória guest e tabela de despacho de funções.
+- GS: GPU, rasterizer, formatos `psmct32`, `psmct16`, `psmt8`, `psmt4`; GIF arbiter.
+- VU1, VIF1, pad, áudio (incl. VAG), IOP e áudio IOP.
+- Kernel: syscalls (thread, system, sync, RPC, interrupt, file IO, lifecycle) e stubs
+  (CD, GS, pad, SIF, RPC, memory card, MPEG, IPU, libc, DMA, Deci2, font, audio, VU, TTY…).
+- `games_database` (nome do jogo por ID normalizado, usado no título da janela).
+- `game_overrides`: `PS2_REGISTER_GAME_OVERRIDE(name, elfName, entry, crc32, applyFn)` e
+  `ps2_game_overrides::bindAddressHandler(runtime, addr, "handler")`.
+- Backend de host: raylib (desktop) / VitaSDK (Vita), via `ps2_host_backend`.
+- Boot: `argv[1]` ou `PS2X_DEFAULT_BOOT_ELF`; comportamento e mensagens atuais preservados.
+
+---
+
+## 5. GUI atual (`ps2xStudio`) — referência do que a `ps2xHub` deve cobrir
+
+### Menus e atalhos
+- Abrir ELF… (`Ctrl+O`)
+- Importar CSV do Ghidra…
+- Definir diretório de saída…
+- Salvar config (`Ctrl+S`, habilitado após análise)
+- Recarregar config do disco
+- Analisar (`F5`)
+- Recompilar (`F7`, habilitado após análise)
+- Rodar diagnóstico do sistema
+- Abrir janela de Settings
+- Sair
+
+### Janelas e painéis
+- **Explorer:** lista de funções com busca; por função, combo de estratégia
+  `Auto (Default) / Stub (Plug) / Skip (Ignore) / Force Recompile`.
+- **Inspector:** endereço inicial, tamanho em bytes, quantidade de instruções.
+- **Workspace** (abas):
+  - `C++ Preview` (copiar tudo)
+  - `Hex View`
+  - `config.toml` (salvar, recarregar do disco, copiar tudo)
+  - `Ghidra CSV` (importar, lista de CSVs importados, remover com `X`)
+- **Logs:** status atual, captura de `stdout`/`stderr`, copiar tudo, limpar.
+- **Settings:** tema `Dark/Light/Custom` + cores customizadas, fonte e tamanho (10–24),
+  escala da UI (0.5–2.0), janela (iniciar maximizada, largura 800–3840, altura 600–2160),
+  `Rescan Fonts`, `Reset to Defaults`, `Close`, **idioma (pt-BR padrão, en)** — seletor
+  em Settings, persistido no `hub_settings.ini` do Hub (requisito do usuário, 05/12/2026).
+
+### Comportamento
+- Análise e recompilação em thread de trabalho, com trava de "busy".
+- Reconstrução de fonte adiada para fora do frame (seguro para o ImGui).
+- Ações administrativas: `ScanFonts`, `LoadSettings`/`SaveSettings`, `LoadELF`,
+  `ImportGhidraCSV`, `SetOutputDir`, `StartAnalysis`, `StartRecompilation`,
+  `RunDiagnostics`, `MoveOutputFiles`, `LoadConfigToml`, `CreateDefaultConfig`,
+  `SaveConfigTOML`, `SaveConfigTomlFromEditor`, `GetEffectiveOutputPath`.
+- Persistência em `studio_settings.ini` (tema, fonte, escala, janela, output customizado).
+
+---
+
+## 6. Testes (`ps2x_tests`)
+
+13 suítes registradas: `code_generator`, `r5900_decoder`, `elf_analyzer`, `pad_input`,
+`runtime_io`, `runtime_kernel`, `runtime_interrupt`, `runtime_memory`, `gs`, `sif_rpc`,
+`sif_dma`, `recompiler`, `runtime_expansion`.
+
+O Diagnostics da GUI atual registra apenas 2 suítes; a `ps2xHub` deve rodar as 13 e exibir
+pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
+
+---
+
+## 7. Lacunas conhecidas (viram adição, nunca remoção)
+
+1. Sem callback de progresso/cancelamento nas libs → começar com spinner + logs; se necessário,
+   adicionar função **nova**, sem alterar assinaturas existentes.
+2. Sem build/link do código gerado pela GUI → fase futura (M5).
+3. CI do upstream publica apenas `ps2xAnalyzer`, `ps2xRecomp` e `ps2xTest` → o Hub deve incluir
+   `ps2xStudio` e `ps2xHub` no empacotamento.
+4. Sem launcher de perfis de jogo → adição futura, sem tocar no runner.
+
+---
+
+## 8. Checklist por marco
+
+- [ ] F0.1 — árvore normalizada; 157 arquivos preservados; inventário criado.
+- [ ] F1/M0 — `ps2_recomp`, `ps2_analyzer`, `ps2EntryRunner`, `ps2x_tests`, `ps2xStudio` e
+      `ps2xHub` compilando; `ps2x_tests` verde; `ps2xStudio` abrindo; `ps2xHub` abrindo.
+      - Parcial (05/12/2026): 4/5 alvos verdes; `ps2x_tests` 263/263. `ps2xStudio` bloqueado
+        por drift de dependências sem pin (ImGui/ImGuiFileDialog) — ver `docs/MAPA_MENTAL.md` §8.
+      - Spike isolado do Hub verde (05/12/2026): `ps2xHub.exe` abre a janela "PS2Recomp Hub".
+      - **E5 integração verde (05/12/2026):** `PS2X_BUILD_HUB` na raiz, link com
+        `ps2_recomp_lib`+`ps2_analyzer_lib` provado por símbolos chamados; com `HUB=OFF` o
+        configure não gera o projeto do Hub. Faltam as telas reais (F2+).
+      - **E6 idiomas (05/12/2026):** chaves pt-BR (padrão/fallback) + en, menu Idioma com troca
+        imediata, persistência em `hub_settings.ini`, fonte com acentos (`Font_1.ttf` copiada
+        ao lado do exe). Build/janela verificados; troca manual pelo menu aguarda confirmação
+        do usuário.
+      - **F2a shell guiado (05/12/2026):** layout em 5 passos com estados (feito/atual/bloqueado
+        com motivo), toggle **Simples|Avançado sempre visível no topo com tooltip explicativo**
+        (persistido como `mode=`), Passo 1 funcional: seletor nativo (Windows) ou arrastar-e-
+        soltar, validação da assinatura ELF + tamanho (detalhes técnicos só no Avançado).
+        Build/janela verificados; seletor e toggle visuais aguardam confirmação manual.
+        Janela abre **maximizada em modo janela**, tamanho inicial limitado ao monitor,
+        mínimo 960×600, sidebar proporcional e `SDL_WINDOW_ALLOW_HIGHDPI` (monitores
+        maiores, menores e de alta densidade — ver PLANO_02 §9).
+- [ ] F2 — abrir ELF → analisar → Explorer/Inspector/Logs.
+- [ ] F3 — config/stubs/skip/patches/CSV/preview/recompilar.
+- [ ] F4 — diagnostics completo, settings, PT-BR.
+- [ ] F5 — release Windows + CI + ícone.
+- [ ] F6 — build/run do jogo gerado.
