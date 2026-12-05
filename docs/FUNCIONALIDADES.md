@@ -219,6 +219,12 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         dois modos** (decisão do usuário), rodando as **13 suítes** do `ps2_test_lib` em thread
         com códigos ANSI removidos do log. Resultado esperado: 263 testes, 0 falhas. Os nomes
         dos testes que falharem são capturados do log da rodada e listados no próprio painel.
+      - **F4c Avançado de config + estética (05/12/2026):** no Passo 4 (Avançado), tabelas
+        editáveis de patches de instrução e mapa MMIO sobre o config salvo (adicionar/remover/
+        recarregar/salvar), contador de jump tables (leitura) e editor TOML cru com
+        recarregar/salvar/copiar. O modo Avançado tem **estética tecnológica** (fundo
+        azul-petróleo + detalhes em ciano no tema escuro; no tema **Claro** os destaques mudam
+        mas a base clara é respeitada) — o Simples permanece intacto. FPS só aparece no Avançado.
       - **Tutorial do Avançado (05/12/2026):** primeira ativação do modo Avançado abre janela
         de boas-vindas dispensável (persistida como `advancedTour=1`); tooltips explicativos na
         estratégia da função, nos patches avançados e no botão de diagnóstico; menu Ajuda →

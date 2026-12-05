@@ -132,6 +132,16 @@ enum class OverrideStatus {
     Force,
 };
 
+struct PatchRow {
+    char address[32] = "";
+    char value[32] = "";
+};
+
+struct MmioRow {
+    char instruction[32] = "";
+    char mmio[32] = "";
+};
+
 struct HubUiState {
     int currentStep = 0;  // 0..4
     bool showAbout = true;
@@ -157,6 +167,15 @@ struct HubUiState {
     std::string configPath;
     bool configSaved = false;
     std::string configError;
+
+    // Configuração avançada (F4c): tabelas editáveis + editor TOML cru.
+    std::vector<PatchRow> patchRows;
+    std::vector<MmioRow> mmioRows;
+    std::size_t jumpTableCount = 0;
+    bool tablesLoaded = false;
+    std::vector<char> tomlBuf;
+    bool tomlLoaded = false;
+    bool tomlDirty = false;
 
     // Recompilação (F3b)
     std::atomic<int> recompStatus{static_cast<int>(AnalysisStatus::Idle)};
@@ -289,6 +308,84 @@ bool SaveHubConfig(HubUiState& state) {
 #if defined(PS2X_HUB_LINKED_LIBS)
 // Recompilação (F3b): roda PS2Recompiler em thread com o config já salvo.
 // Ao concluir, conta os .cpp gerados na pasta de saída (na própria thread).
+#if defined(PS2X_HUB_LINKED_LIBS)
+bool LoadConfigTables(HubUiState& state) {
+    try {
+        ps2recomp::ConfigManager manager(state.configPath);
+        const ps2recomp::RecompilerConfig config = manager.loadConfig();
+        state.patchRows.clear();
+        for (const auto& [addr, value] : config.patches) {
+            PatchRow row;
+            std::snprintf(row.address, sizeof(row.address), "0x%08x", addr);
+            std::snprintf(row.value, sizeof(row.value), "%s", value.c_str());
+            state.patchRows.push_back(row);
+        }
+        state.mmioRows.clear();
+        for (const auto& [inst, mmio] : config.mmioByInstructionAddress) {
+            MmioRow row;
+            std::snprintf(row.instruction, sizeof(row.instruction), "0x%08x", inst);
+            std::snprintf(row.mmio, sizeof(row.mmio), "0x%08x", mmio);
+            state.mmioRows.push_back(row);
+        }
+        state.jumpTableCount = config.jumpTables.size();
+        state.tablesLoaded = true;
+        return true;
+    } catch (const std::exception& e) {
+        state.configError = e.what();
+        return false;
+    }
+}
+
+bool SaveConfigTables(HubUiState& state) {
+    try {
+        ps2recomp::ConfigManager manager(state.configPath);
+        ps2recomp::RecompilerConfig config = manager.loadConfig();
+        config.patches.clear();
+        for (const PatchRow& row : state.patchRows) {
+            if (row.address[0] == '\0') continue;
+            const std::uint32_t addr = static_cast<std::uint32_t>(std::stoul(row.address, nullptr, 0));
+            config.patches[addr] = row.value;
+        }
+        config.mmioByInstructionAddress.clear();
+        for (const MmioRow& row : state.mmioRows) {
+            if (row.instruction[0] == '\0') continue;
+            const std::uint32_t inst =
+                static_cast<std::uint32_t>(std::stoul(row.instruction, nullptr, 0));
+            const std::uint32_t mmio = static_cast<std::uint32_t>(std::stoul(row.mmio, nullptr, 0));
+            config.mmioByInstructionAddress[inst] = mmio;
+        }
+        manager.saveConfig(config);
+        state.configSaved = true;
+        state.configError.clear();
+        return true;
+    } catch (const std::exception& e) {
+        state.configError = e.what();
+        return false;
+    }
+}
+#endif
+
+bool LoadTomlEditor(HubUiState& state) {
+    std::ifstream file(state.configPath, std::ios::binary);
+    if (!file) return false;
+    const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    state.tomlBuf.assign(text.begin(), text.end());
+    state.tomlBuf.push_back('\0');
+    state.tomlLoaded = true;
+    state.tomlDirty = false;
+    return true;
+}
+
+bool SaveTomlRaw(HubUiState& state) {
+    std::ofstream file(state.configPath, std::ios::binary | std::ios::trunc);
+    if (!file) return false;
+    file << state.tomlBuf.data();
+    state.tomlDirty = false;
+    state.configSaved = true;
+    state.configError.clear();
+    return true;
+}
+
 void StartRecompilation(HubUiState& state) {
     if (state.busy.exchange(true)) return;
     state.recompStatus.store(static_cast<int>(AnalysisStatus::Running));
@@ -473,13 +570,19 @@ bool PickFolder(std::string& outPath) {
 const char* kStepKeys[5] = {"step_pick_game", "step_analyze", "step_functions", "step_adjust",
                             "step_recompile"};
 
+void ApplyTheme();
+
 void DrawModeToggle(HubUiState& state) {
     auto& lang = ps2xhub::Lang();
-    const ImVec4 accent(0.20f, 0.50f, 0.85f, 1.0f);
+    const ImVec4 accent = lang.IsAdvanced() ? ImVec4(0.0f, 0.65f, 0.80f, 1.0f)
+                                            : ImVec4(0.20f, 0.50f, 0.85f, 1.0f);
 
     const bool simpleSelected = !lang.IsAdvanced();
     if (simpleSelected) ImGui::PushStyleColor(ImGuiCol_Button, accent);
-    if (ImGui::Button(lang.Tr("mode_simple"))) lang.SetMode(ps2xhub::UiMode::Simple);
+    if (ImGui::Button(lang.Tr("mode_simple"))) {
+        lang.SetMode(ps2xhub::UiMode::Simple);
+        ApplyTheme();
+    }
     if (simpleSelected) ImGui::PopStyleColor();
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", lang.Tr("mode_simple_tip"));
 
@@ -488,6 +591,7 @@ void DrawModeToggle(HubUiState& state) {
     if (advancedSelected) ImGui::PushStyleColor(ImGuiCol_Button, accent);
     if (ImGui::Button(lang.Tr("mode_advanced"))) {
         lang.SetMode(ps2xhub::UiMode::Advanced);
+        ApplyTheme();
         if (!lang.AdvancedTourSeen()) state.showAdvancedWelcome = true;
     }
     if (advancedSelected) ImGui::PopStyleColor();
@@ -905,6 +1009,103 @@ void DrawStepAdjust(HubUiState& state) {
         ImGui::Checkbox(lang.Tr("patch_cache_label"), &state.patchCache);
     }
 
+#if defined(PS2X_HUB_LINKED_LIBS)
+    if (lang.IsAdvanced()) {
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Text("%s", lang.Tr("adv_config_title"));
+
+        std::error_code ec;
+        const bool configExists = std::filesystem::exists(state.configPath, ec);
+        if (!state.tablesLoaded && configExists) {
+            LoadConfigTables(state);
+            state.tablesLoaded = true;
+        }
+
+        ImGui::Text("%s", lang.Tr("patches_title"));
+        int removePatch = -1;
+        for (int i = 0; i < static_cast<int>(state.patchRows.size()); ++i) {
+            PatchRow& row = state.patchRows[static_cast<std::size_t>(i)];
+            ImGui::PushID(i);
+            ImGui::SetNextItemWidth(150);
+            ImGui::InputText("##Addr", row.address, sizeof(row.address));
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(150);
+            ImGui::InputText("##Val", row.value, sizeof(row.value));
+            ImGui::SameLine();
+            if (ImGui::Button("X")) removePatch = i;
+            ImGui::PopID();
+        }
+        if (removePatch >= 0) {
+            state.patchRows.erase(state.patchRows.begin() + removePatch);
+        }
+        if (ImGui::Button(lang.Tr("add_row"))) {
+            state.patchRows.push_back(PatchRow{});
+        }
+
+        ImGui::Spacing();
+        ImGui::Text("%s", lang.Tr("mmio_title"));
+        int removeMmio = -1;
+        for (int i = 0; i < static_cast<int>(state.mmioRows.size()); ++i) {
+            MmioRow& row = state.mmioRows[static_cast<std::size_t>(i)];
+            ImGui::PushID(1000 + i);
+            ImGui::SetNextItemWidth(150);
+            ImGui::InputText("##Inst", row.instruction, sizeof(row.instruction));
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(150);
+            ImGui::InputText("##Mmio", row.mmio, sizeof(row.mmio));
+            ImGui::SameLine();
+            if (ImGui::Button("X")) removeMmio = i;
+            ImGui::PopID();
+        }
+        if (removeMmio >= 0) {
+            state.mmioRows.erase(state.mmioRows.begin() + removeMmio);
+        }
+        if (ImGui::Button(lang.Tr("add_row##Mmio"))) {
+            state.mmioRows.push_back(MmioRow{});
+        }
+
+        ImGui::TextDisabled(lang.Tr("jump_tables_info"), state.jumpTableCount);
+        ImGui::Spacing();
+        if (ImGui::Button(lang.Tr("reload_disk"))) {
+            LoadConfigTables(state);
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(lang.Tr("save_tables"))) {
+            SaveConfigTables(state);
+        }
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Text("%s", lang.Tr("toml_title"));
+        if (!configExists) {
+            ImGui::TextDisabled("%s", lang.Tr("toml_not_saved"));
+        } else {
+            if (!state.tomlLoaded) LoadTomlEditor(state);
+            if (ImGui::Button(lang.Tr("reload_disk##Toml"))) {
+                LoadTomlEditor(state);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(lang.Tr("save_raw"))) {
+                if (SaveTomlRaw(state)) LoadConfigTables(state);
+            }
+            ImGui::SameLine();
+            if (ImGui::Button(lang.Tr("copy_all"))) {
+                ImGui::SetClipboardText(state.tomlBuf.data());
+            }
+            if (state.tomlDirty) {
+                ImGui::TextColored(ImVec4(1.0f, 0.80f, 0.35f, 1.0f), "%s", lang.Tr("toml_unsaved"));
+            }
+            const bool edited = ImGui::InputTextMultiline(
+                "##TomlEditor", state.tomlBuf.data(), state.tomlBuf.size(), ImVec2(-1, 260));
+            if (edited) {
+                state.tomlDirty = true;
+                state.configSaved = false;
+            }
+        }
+    }
+#endif
+
     std::size_t applied = 0;
     for (const auto& [name, status] : state.overrides) {
         (void)name;
@@ -949,6 +1150,55 @@ void DrawStepPlaceholder(const HubUiState& state, int step) {
 void ApplyTheme() {
     auto& lang = ps2xhub::Lang();
     ImGuiStyle& style = ImGui::GetStyle();
+
+    // Modo Avançado: mesma estrutura, outra "roupa" — azul-petróleo escuro + ciano
+    // tecnológico nos destaques. Diferença visível, sem gritar; leitura preservada.
+    if (lang.IsAdvanced()) {
+        // Tema Claro continua claro no Avançado: só os destaques viram tecnológicos.
+        if (lang.Theme() == ps2xhub::ThemeMode::Light) {
+            ImGui::StyleColorsLight(&style);
+            const ImVec4 accent(0.0f, 0.55f, 0.70f, 1.0f);
+            style.Colors[ImGuiCol_Button] = ImVec4(0.72f, 0.88f, 0.94f, 1.0f);
+            style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.55f, 0.82f, 0.90f, 1.0f);
+            style.Colors[ImGuiCol_Header] = ImVec4(0.62f, 0.85f, 0.92f, 1.0f);
+            style.Colors[ImGuiCol_CheckMark] = accent;
+            style.Colors[ImGuiCol_SliderGrab] = accent;
+            style.Colors[ImGuiCol_SliderGrabActive] = accent;
+            style.Colors[ImGuiCol_TabSelected] = ImVec4(0.62f, 0.85f, 0.92f, 1.0f);
+            style.Colors[ImGuiCol_Border] = ImVec4(0.0f, 0.55f, 0.70f, 0.650f);
+            style.Colors[ImGuiCol_Separator] = ImVec4(0.0f, 0.55f, 0.70f, 0.500f);
+            return;
+        }
+        ImGui::StyleColorsDark(&style);
+        const ImVec4 accent =
+            lang.Theme() == ps2xhub::ThemeMode::Custom
+                ? ImVec4(lang.Accent()[0], lang.Accent()[1], lang.Accent()[2], lang.Accent()[3])
+                : ImVec4(0.0f, 0.80f, 0.95f, 1.0f);
+        style.Colors[ImGuiCol_WindowBg] = ImVec4(0.030f, 0.050f, 0.080f, 1.0f);
+        style.Colors[ImGuiCol_ChildBg] = ImVec4(0.045f, 0.075f, 0.110f, 1.0f);
+        style.Colors[ImGuiCol_PopupBg] = ImVec4(0.040f, 0.070f, 0.100f, 1.0f);
+        style.Colors[ImGuiCol_FrameBg] = ImVec4(0.060f, 0.115f, 0.160f, 1.0f);
+        style.Colors[ImGuiCol_FrameBgHovered] = ImVec4(0.085f, 0.175f, 0.230f, 1.0f);
+        style.Colors[ImGuiCol_FrameBgActive] = ImVec4(0.100f, 0.220f, 0.290f, 1.0f);
+        style.Colors[ImGuiCol_Text] = ImVec4(0.880f, 0.955f, 1.000f, 1.0f);
+        style.Colors[ImGuiCol_TextDisabled] = ImVec4(0.450f, 0.620f, 0.700f, 1.0f);
+        style.Colors[ImGuiCol_Border] = ImVec4(0.000f, 0.450f, 0.550f, 0.700f);
+        style.Colors[ImGuiCol_Separator] = ImVec4(0.000f, 0.450f, 0.550f, 0.600f);
+        style.Colors[ImGuiCol_Button] = ImVec4(0.020f, 0.240f, 0.310f, 1.0f);
+        style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.035f, 0.360f, 0.460f, 1.0f);
+        style.Colors[ImGuiCol_Header] = ImVec4(0.020f, 0.300f, 0.390f, 1.0f);
+        style.Colors[ImGuiCol_HeaderHovered] = ImVec4(0.035f, 0.420f, 0.530f, 1.0f);
+        style.Colors[ImGuiCol_HeaderActive] = accent;
+        style.Colors[ImGuiCol_CheckMark] = accent;
+        style.Colors[ImGuiCol_SliderGrab] = accent;
+        style.Colors[ImGuiCol_SliderGrabActive] = accent;
+        style.Colors[ImGuiCol_TitleBg] = ImVec4(0.015f, 0.045f, 0.070f, 1.0f);
+        style.Colors[ImGuiCol_TitleBgActive] = ImVec4(0.030f, 0.100f, 0.150f, 1.0f);
+        style.Colors[ImGuiCol_Tab] = ImVec4(0.030f, 0.110f, 0.160f, 1.0f);
+        style.Colors[ImGuiCol_TabHovered] = ImVec4(0.040f, 0.220f, 0.300f, 1.0f);
+        style.Colors[ImGuiCol_TabSelected] = ImVec4(0.020f, 0.300f, 0.390f, 1.0f);
+        return;
+    }
     switch (lang.Theme()) {
         case ps2xhub::ThemeMode::Light:
             ImGui::StyleColorsLight(&style);
@@ -1247,14 +1497,17 @@ void DrawMainWindow(HubUiState& state, float fps) {
     std::snprintf(versionText, sizeof(versionText), "v%s", ps2xhub::kHubVersion);
     const float versionWidth = ImGui::CalcTextSize(versionText).x;
     const float creditWidth = ImGui::CalcTextSize(credit).x;
-    const float fpsWidth = 110.0f;
+    // FPS é instrumentação de bancada: só no modo Avançado (decisão do usuário).
+    const float fpsWidth = lang.IsAdvanced() ? 110.0f : 0.0f;
     ImGui::SetCursorPosX(ImGui::GetWindowWidth() - creditWidth - versionWidth - fpsWidth - 24.0f);
     ImGui::TextDisabled("%s", credit);
     ImGui::SameLine();
     ImGui::TextDisabled("%s", versionText);
-    ImGui::SameLine();
-    ImGui::SetCursorPosX(ImGui::GetWindowWidth() - fpsWidth);
-    ImGui::TextDisabled("%.1f fps", fps);
+    if (lang.IsAdvanced()) {
+        ImGui::SameLine();
+        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - fpsWidth);
+        ImGui::TextDisabled("%.1f fps", fps);
+    }
     ImGui::EndChild();
 
     ImGui::End();

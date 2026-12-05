@@ -314,6 +314,21 @@
   exe oficial substituído (hash igual).
 - **Lição/ação:** confirmação visual (abrir o Avançado e ver a boas-vindas) é manual do usuário.
 
+### 🟢 F4c config avançado + estética tecnológica do Avançado (05/12/2026)
+- **Tipo:** 🟢 acerto + 🟣 decisões de estética do usuário
+- **Contexto:** retomada após pausa para teste do usuário. Passo 4 (Avançado) ganhou tabelas de
+  patches/mmio sobre o `RecompilerConfig` (carrega/salva via `ConfigManager`, preservando o resto)
+  e editor TOML cru; o Avançado também ganhou identidade visual própria.
+- **Decisões aplicadas:** estética tecnológica **discreta** (não gritante) — fundo
+  azul-petróleo + ciano nos destaques sobre tema escuro; no tema **Claro**, só os destaques mudam
+  e a base clara é respeitada (o usuário escolhe Escuro/Claro/Personalizado nos dois modos);
+  botão de modo não muda de lugar nem de função — só a aparência ao redor; FPS sai do Simples
+  e fica só no Avançado (era resto do spike, não função do PS2Recomp).
+- **Evidência:** builds exit 0 (F4c + ajuste do tema Claro); janela maximizada verificada;
+  exe oficial substituído com hash idêntico nas duas rodadas. Jump tables seguem somente
+  leitura nesta etapa (contagem exibida, preservação via save estruturado).
+- **Lição/ação:** confirmação visual (alternar Avançado nos temas Claro/Escuro) é manual do usuário.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

@@ -215,3 +215,11 @@ Outras pessoas usarão o Hub em monitores de tamanhos/resoluções diferentes �
    próximas etapas devem usar APIs largas (UTF-8) no Windows; (c) falha ao criar o contexto
    OpenGL hoje só vai para `stderr` — merece mensagem visível ao usuário. Não temos como
    testar todos os hardwares aqui; a defesa é usar o menor denominador comum moderno.
+7. **Estética tecnológica no modo Avançado** (decisão do usuário, 05/12/2026): ativar o
+   Avançado muda o visual — fundo azul-petróleo bem escuro, detalhes e destaques em
+   ciano tecnológico (botões primários, headers, seleção), mantendo contraste e leitura.
+   O Simples conserva o visual limpo/amigável; voltar ao Simples restaura o tema anterior
+   na hora, sem perder o tema/personalização escolhido em Settings.
+8. **FPS só no Avançado:** o medidor de FPS do canto inferior direito é resto do spike —
+   numa ferramenta de interface ele não orienta o iniciante. Sai da barra de status no modo
+   Simples; no Avançado permanece como informação discreta de diagnóstico.
