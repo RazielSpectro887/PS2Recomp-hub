@@ -238,8 +238,8 @@
   (2) argumento padrão repetido na definição — removido da definição. Ambos identificados
   na hora pelo compilador e corrigidos antes de qualquer verificação de janela.
 - **Evidência:** build integrado exit 0 após as correções; janela maximizada verificada
-  no integrado. Cópia para `build_hub\Release` **pendente** (arquivo em uso pelo teste
-  manual do usuário) — pela política, só substitui com o programa fechado.
+  no integrado. Cópia para `build_hub\Release` concluída após o usuário fechar a janela
+  (hash idêntico ao integrado, maximizada verificada também no oficial).
 - **Lição/ação:** nunca declarar verificado com base em exe antigo — conferir exit do build
   + horário/tamanho do binário (o erro `ImClamp` quase gerou um falso verde assim).
 
