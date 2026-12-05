@@ -1,0 +1,12 @@
+PS2Recomp Hub
+Copyright (C) 2026 RazielSpectro887
+
+Este repositório é um fork de PS2Recomp (https://github.com/ran-j/PS2Recomp),
+de autoria de ran-j, distribuído sob a licença GNU GPL-3.0 (ver LICENSE).
+
+O PS2Recomp Hub — interface gráfica, documentação do projeto (docs/) e integração —
+foi criado e é mantido por RazielSpectro887, sob a mesma licença GPL-3.0.
+
+Distribuições deste código devem preservar este aviso, os avisos originais do
+upstream e o acesso ao código-fonte, conforme os termos da GPL-3.0.
+Ver docs/AUTORES.md para a declaração completa de créditos.

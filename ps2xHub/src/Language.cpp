@@ -1,3 +1,5 @@
+// PS2Recomp Hub — sistema de idiomas (pt-BR padrão/en)
+// Copyright (C) 2026 RazielSpectro887. Licença GPL-3.0. Baseado no PS2Recomp (ran-j).
 #include "Language.hpp"
 
 #include <fstream>
@@ -81,6 +83,21 @@ void LanguageManager::Init(const std::string& settingsPath) {
         {"locked_tip",
          {"Conclua o passo atual para liberar esta etapa.",
           "Finish the current step to unlock this stage."}},
+        {"analyze_hint",
+         {"Vamos ler o jogo e descobrir quantas funções ele tem. "
+          "Isso roda em segundo plano; o resumo aparece aqui ao terminar.",
+          "We will read the game and find out how many functions it has. "
+          "This runs in the background; the summary appears here when done."}},
+        {"analyze_btn", {"Analisar o jogo", "Analyze the game"}},
+        {"analyze_running", {"Analisando...", "Analyzing..."}},
+        {"analysis_done",
+         {"Análise concluída: %zu funções encontradas.", "Analysis complete: %zu functions found."}},
+        {"analysis_failed",
+         {"A análise falhou. Veja o log para o motivo.", "Analysis failed. See the log for the reason."}},
+        {"status_analyzing", {"Analisando o jogo...", "Analyzing the game..."}},
+        {"status_analysis_done", {"Análise concluída.", "Analysis complete."}},
+        {"about_credit",
+         {"Criado por RazielSpectro887 · PS2Recomp Hub", "Created by RazielSpectro887 · PS2Recomp Hub"}},
     };
 
     m_current = Language::PtBR;

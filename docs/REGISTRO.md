@@ -185,6 +185,24 @@
   upgrades do upstream entram por ela (rebase com conflitos mínimos nos arquivos tocados).
   PR ao upstream é convite, não dependência: se o criador não quiser incorporar, o fork segue vivo.
 
+### 🟢 F2b1 análise em thread + marca de autoria (05/12/2026)
+- **Tipo:** 🟢 acerto + 🟣 decisão
+- **Contexto:** Passo 2 deixou de ser placeholder — `ElfAnalyzer::analyze()` roda em
+  `std::async` com captura de `cout/cerr` para o painel de logs (padrão do Studio),
+  status atômico e publicação do analisador sob mutex; nada pesado no frame da UI.
+- **Evidência:** build integrado exit 0; janela maximizada verificada; smoke do mesmo
+  analisador via CLI no ELF do usuário: **exit 0, 11.045 funções extraídas**, 108 skips,
+  2 jump tables, TOML de 1.260 linhas gerado. Exe oficial substituído em `build_hub\Release`
+  (hash idêntico ao integrado).
+- **Autoria:** crédito visível na interface ("Criado por RazielSpectro887 · PS2Recomp Hub" no
+  Sobre e na barra de status, pt-BR/en), cabeçalhos de copyright nos arquivos próprios do Hub,
+  `NOTICE` na raiz e `docs/AUTORES.md`. Decisão do usuário: usar **só o nome do GitHub**
+  (`RazielSpectro887`), que protege a identidade real.
+- **Descrição do fork:** texto pronto em `docs/UPSTREAM.md` (About do GitHub) — colar manual
+  do usuário na engrenagem do About; README da branch `hub` já abre apresentando o Hub.
+- **Lição/ação:** análise manual pela UI (clicar Analisar com o SLUS) aguarda confirmação do
+  usuário; a lista de funções no Passo 3 é a próxima medida (F2b2), não foi adiantada aqui.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

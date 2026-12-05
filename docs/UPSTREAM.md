@@ -63,6 +63,19 @@ crípticos, estado invisível). O Hub existe para **mostrar o caminho a cada pas
 O Hub permanece pinado na **v0.4** até a primeira build verde (baseline do PLANO-01).
 Decisão confirmada pelo usuário em 05/12/2026.
 
+## Descrição pública do fork (para colar no GitHub)
+
+O campo *About* do fork **não pode ficar em branco nem com o texto herdado do upstream**.
+Texto pronto para colar (inglês, pela descoberta global; o README da branch `hub` abre em pt-BR):
+
+> Fork of PS2Recomp adding PS2Recomp Hub — a bilingual (pt-BR/en) desktop interface to analyze, configure and recompile PS2 games. By RazielSpectro887.
+
+Tópicos sugeridos: `ps2`, `recompile`, `static-recompilation`, `reverse-engineering`, `gui`, `imgui`, `sdl2`, `interface`.
+
+Onde colar: página do fork → lateral direita em **About** → ícone de engrenagem
+(*Edit repository details*) → colar em *Description* → *Save changes*.
+É metadado do GitHub (não vai ao código): só o usuário logado pode alterar — nunca compartilhar credenciais.
+
 ## Como atualizar quando sair uma versão nova do upstream
 
 O Hub foi construído para isso ser barato: as adições são isoladas —

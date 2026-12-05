@@ -1,4 +1,5 @@
 # PS2Recomp Hub — interface gráfica (módulo isolado, spike M0)
+# Copyright (C) 2026 RazielSpectro887. Licença GPL-3.0. Baseado no PS2Recomp (ran-j).
 cmake_minimum_required(VERSION 3.21)
 project(ps2xHub VERSION 0.1.0 LANGUAGES C CXX)
 

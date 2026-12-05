@@ -1,4 +1,6 @@
-// PS2Recomp Hub — F2a: shell guiado em passos + Passo 1 (escolher/validar o ELF).
+// PS2Recomp Hub — interface gráfica para o PS2Recomp (shell guiado, F2+).
+// Copyright (C) 2026 RazielSpectro887. Licença GPL-3.0.
+// Baseado no PS2Recomp (ran-j): https://github.com/ran-j/PS2Recomp
 // Modo Simples por padrão; modo Avançado é superconjunto visível no topo, com explicação
 // ao passar o mouse. Nenhuma função do PS2Recomp é executada ainda (análise vem na F2b).
 #include "imgui.h"
@@ -11,10 +13,17 @@
 #include <SDL_opengl.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstdint>
 #include <fstream>
+#include <future>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <sstream>
 #include <string>
+#include <vector>
 
 #if defined(PS2X_HUB_LINKED_LIBS)
 #include "ps2recomp/elf_analyzer.h"
@@ -40,14 +49,90 @@ struct ElfInfo {
     bool attempted = false;
 };
 
+enum class AnalysisStatus {
+    Idle,
+    Running,
+    Done,
+    Failed,
+};
+
+// Captura cout/cerr para o painel de logs (mesmo padrão provado no ps2xStudio).
+class LogRedirector : public std::stringbuf {
+public:
+    LogRedirector(std::vector<std::string>& target, std::mutex& mtx, std::atomic<std::size_t>& ver)
+        : m_logs(target), m_mutex(mtx), m_version(ver) {}
+
+    int sync() override {
+        std::lock_guard<std::mutex> lock(m_mutex);
+        std::string line = str();
+        if (!line.empty() && line.back() == '\n') line.pop_back();
+        if (!line.empty()) {
+            m_logs.push_back(line);
+            m_version.fetch_add(1);
+        }
+        str("");
+        return 0;
+    }
+
+private:
+    std::vector<std::string>& m_logs;
+    std::mutex& m_mutex;
+    std::atomic<std::size_t>& m_version;
+};
+
 struct HubUiState {
     int currentStep = 0;  // 0..4
     bool showAbout = true;
     ElfInfo elf;
+
+    // Análise (F2b1): job único em thread; UI nunca chama a lib no frame.
+    std::atomic<bool> busy{false};
+    std::atomic<int> analysisStatus{static_cast<int>(AnalysisStatus::Idle)};
+    std::mutex mutex;
+    std::vector<std::string> logs;
+    std::atomic<std::size_t> logVersion{0};
+    std::future<void> worker;
+#if defined(PS2X_HUB_LINKED_LIBS)
+    std::shared_ptr<ps2recomp::ElfAnalyzer> analyzer;
+#endif
+
 #if !defined(_WIN32)
     char pathBuffer[1024] = "";
 #endif
 };
+
+#if defined(PS2X_HUB_LINKED_LIBS)
+void StartAnalysis(HubUiState& state) {
+    if (state.busy.exchange(true)) return;
+    state.analysisStatus.store(static_cast<int>(AnalysisStatus::Running));
+    const std::string path = state.elf.path;
+    state.worker = std::async(std::launch::async, [&state, path]() {
+        try {
+            auto analyzer = std::make_shared<ps2recomp::ElfAnalyzer>(path);
+            const bool ok = analyzer->analyze();
+            {
+                std::lock_guard<std::mutex> lock(state.mutex);
+                if (ok) {
+                    state.analyzer = analyzer;
+                    state.analysisStatus.store(static_cast<int>(AnalysisStatus::Done));
+                } else {
+                    state.analysisStatus.store(static_cast<int>(AnalysisStatus::Failed));
+                }
+            }
+        } catch (const std::exception& e) {
+            {
+                std::lock_guard<std::mutex> lock(state.mutex);
+                state.logs.push_back(std::string("[Hub] exceção na análise: ") + e.what());
+                state.logVersion.fetch_add(1);
+            }
+            state.analysisStatus.store(static_cast<int>(AnalysisStatus::Failed));
+        } catch (...) {
+            state.analysisStatus.store(static_cast<int>(AnalysisStatus::Failed));
+        }
+        state.busy.store(false);
+    });
+}
+#endif
 
 bool ValidateElf(const std::string& path, ElfInfo& info) {
     info = ElfInfo{};
@@ -206,6 +291,67 @@ void DrawStepPickGame(HubUiState& state) {
     }
 }
 
+void DrawStepAnalyze(HubUiState& state) {
+    auto& lang = ps2xhub::Lang();
+    const int status = state.analysisStatus.load();
+
+    ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr("step_analyze"));
+    ImGui::Separator();
+    ImGui::TextWrapped("%s", lang.Tr("analyze_hint"));
+    ImGui::Spacing();
+
+#if defined(PS2X_HUB_LINKED_LIBS)
+    const bool canRun = state.elf.valid && !state.busy.load();
+    if (!canRun) ImGui::BeginDisabled();
+    const char* buttonLabel =
+        state.busy.load() ? lang.Tr("analyze_running") : lang.Tr("analyze_btn");
+    if (ImGui::Button(buttonLabel, ImVec2(280, 40))) {
+        StartAnalysis(state);
+    }
+    if (!canRun) ImGui::EndDisabled();
+
+    ImGui::Spacing();
+    if (status == static_cast<int>(AnalysisStatus::Running)) {
+        const float t = static_cast<float>(SDL_GetTicks()) / 1000.0f;
+        const float frac = 0.5f + 0.5f * std::sin(t * 2.0f);
+        ImGui::ProgressBar(frac, ImVec2(320, 0));
+    } else if (status == static_cast<int>(AnalysisStatus::Done)) {
+        std::shared_ptr<ps2recomp::ElfAnalyzer> analyzer;
+        {
+            std::lock_guard<std::mutex> lock(state.mutex);
+            analyzer = state.analyzer;
+        }
+        const std::size_t count = analyzer ? analyzer->getFunctions().size() : 0;
+        ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), lang.Tr("analysis_done"), count);
+    } else if (status == static_cast<int>(AnalysisStatus::Failed)) {
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("analysis_failed"));
+    }
+#else
+    ImGui::TextDisabled("%s", lang.Tr("analysis_failed"));
+#endif
+
+    ImGui::Spacing();
+    ImGui::Separator();
+
+    // Log técnico (captura de cout/cerr) — recolhido em espírito no modo simples:
+    // últimas linhas, sempre acessível para diagnóstico.
+    std::vector<std::string> lines;
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        const std::size_t maxLines = 200;
+        const std::size_t begin = state.logs.size() > maxLines ? state.logs.size() - maxLines : 0;
+        lines.assign(state.logs.begin() + static_cast<long>(begin), state.logs.end());
+    }
+    ImGui::BeginChild("Logs", ImVec2(0, 190), true);
+    for (const std::string& line : lines) {
+        ImGui::TextUnformatted(line.c_str());
+    }
+    if (!lines.empty() && ImGui::GetScrollMaxY() > 0) {
+        ImGui::SetScrollHereY(1.0f);
+    }
+    ImGui::EndChild();
+}
+
 void DrawStepPlaceholder(const HubUiState& state, int step) {
     auto& lang = ps2xhub::Lang();
     ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr(kStepKeys[step]));
@@ -272,6 +418,8 @@ void DrawMainWindow(HubUiState& state, float fps) {
     ImGui::BeginChild("Content", ImVec2(0, bodyHeight), true);
     if (state.currentStep == 0) {
         DrawStepPickGame(state);
+    } else if (state.currentStep == 1) {
+        DrawStepAnalyze(state);
     } else {
         DrawStepPlaceholder(state, state.currentStep);
     }
@@ -280,13 +428,28 @@ void DrawMainWindow(HubUiState& state, float fps) {
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::TextWrapped("%s", lang.Tr("about_text"));
+        ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr("about_credit"));
     }
     ImGui::EndChild();
 
     ImGui::BeginChild("StatusBar", ImVec2(0, footerHeight), true);
-    ImGui::TextUnformatted(state.elf.valid ? lang.Tr("status_ready") : lang.Tr("status_pick"));
+    const int statusCode = state.analysisStatus.load();
+    const char* statusText = lang.Tr("status_pick");
+    if (statusCode == static_cast<int>(AnalysisStatus::Running)) {
+        statusText = lang.Tr("status_analyzing");
+    } else if (statusCode == static_cast<int>(AnalysisStatus::Done)) {
+        statusText = lang.Tr("status_analysis_done");
+    } else if (state.elf.valid) {
+        statusText = lang.Tr("status_ready");
+    }
+    ImGui::TextUnformatted(statusText);
     ImGui::SameLine();
+    const char* credit = lang.Tr("about_credit");
+    const float creditWidth = ImGui::CalcTextSize(credit).x;
     const float fpsWidth = 110.0f;
+    ImGui::SetCursorPosX(ImGui::GetWindowWidth() - creditWidth - fpsWidth - 12.0f);
+    ImGui::TextDisabled("%s", credit);
+    ImGui::SameLine();
     ImGui::SetCursorPosX(ImGui::GetWindowWidth() - fpsWidth);
     ImGui::TextDisabled("%.1f fps", fps);
     ImGui::EndChild();
@@ -366,6 +529,12 @@ int main(int argc, char** argv) {
     ImGui_ImplOpenGL3_Init("#version 130");
 
     HubUiState state;
+
+    // Captura cout/cerr (logs das libs) para o painel — instalado antes do loop.
+    auto redirector = std::make_unique<LogRedirector>(state.logs, state.mutex, state.logVersion);
+    std::streambuf* oldCout = std::cout.rdbuf(redirector.get());
+    std::streambuf* oldCerr = std::cerr.rdbuf(redirector.get());
+
     bool done = false;
 
     while (!done) {
@@ -392,6 +561,13 @@ int main(int argc, char** argv) {
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         SDL_GL_SwapWindow(window);
     }
+
+    if (state.worker.valid()) {
+        state.worker.wait();
+    }
+    std::cout.rdbuf(oldCout);
+    std::cerr.rdbuf(oldCerr);
+    redirector.reset();
 
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL2_Shutdown();

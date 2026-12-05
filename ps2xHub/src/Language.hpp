@@ -1,3 +1,5 @@
+// PS2Recomp Hub — sistema de idiomas (pt-BR padrão/en)
+// Copyright (C) 2026 RazielSpectro887. Licença GPL-3.0. Baseado no PS2Recomp (ran-j).
 #pragma once
 
 #include <array>

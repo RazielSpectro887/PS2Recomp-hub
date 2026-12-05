@@ -1,3 +1,29 @@
+## PS2Recomp Hub — interface desktop para o PS2Recomp
+
+> **Este fork adiciona o PS2Recomp Hub** ao [PS2Recomp](https://github.com/ran-j/PS2Recomp), de **ran-j**:
+> uma interface gráfica bilíngue (**português (Brasil)** e inglês) para analisar, configurar e
+> recompilar jogos de PS2 **sem linha de comando** — com caminho guiado em passos, modo Simples
+> (padrão, para quem está começando) e modo Avançado (superconjunto, para entender e ajustar cada detalhe).
+
+Criado por **RazielSpectro887** · Licença GPL-3.0 · Base pinada na tag upstream `v0.4` (branch `hub`).
+
+O Hub **não vem com nenhum arquivo de jogo**: você aponta para o ELF do seu próprio disco.
+A documentação completa do projeto está em `docs/` (comece por `docs/UPSTREAM.md` e `docs/REGISTRO.md`).
+
+### Build rápido (Windows, Visual Studio 2022)
+
+```powershell
+cmake -S . -B build_hub -G "Visual Studio 17 2022" -A x64 "-DCMAKE_POLICY_VERSION_MINIMUM=3.5" `
+  -DPS2X_BUILD_STUDIO=OFF -DPS2X_BUILD_RUNTIME=OFF -DPS2X_BUILD_TEST=OFF -DPS2X_BUILD_HUB=ON
+cmake --build build_hub --target ps2xHub --config Release --parallel 1
+```
+
+> O executável oficial de desenvolvimento fica em `build_hub\Release\ps2xHub.exe` (com `SDL2.dll` e `Font_1.ttf` ao lado).
+> O `ps2xStudio` upstream continua no repositório, intocado; ele será substituído pelo Hub
+> somente após paridade total comprovada (ver `docs/PLANOS/PLANO_02_INTERFACE.md` §8).
+
+---
+
 ## PS2Recomp: PlayStation 2 Static Recompiler (Experimental)
 
 [![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?logo=discord&logoColor=white)](https://discord.gg/JQ8mawxUEf)
