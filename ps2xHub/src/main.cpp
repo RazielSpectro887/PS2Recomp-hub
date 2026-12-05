@@ -104,6 +104,9 @@ struct HubUiState {
     bool showAbout = true;
     ElfInfo elf;
 
+    bool showSettings = false;
+    bool fontRebuildPending = false;
+
     // Lista de funções (F2b2)
     char search[128] = "";
     int selectedFuncIndex = -1;
@@ -817,6 +820,113 @@ void DrawStepPlaceholder(const HubUiState& state, int step) {
     (void)state;
 }
 
+void ApplyTheme() {
+    auto& lang = ps2xhub::Lang();
+    ImGuiStyle& style = ImGui::GetStyle();
+    switch (lang.Theme()) {
+        case ps2xhub::ThemeMode::Light:
+            ImGui::StyleColorsLight(&style);
+            break;
+        case ps2xhub::ThemeMode::Custom: {
+            ImGui::StyleColorsDark(&style);
+            const ImVec4 accent = ImVec4(lang.Accent()[0], lang.Accent()[1], lang.Accent()[2],
+                                         lang.Accent()[3]);
+            style.Colors[ImGuiCol_Button] = accent;
+            style.Colors[ImGuiCol_ButtonHovered] = accent;
+            style.Colors[ImGuiCol_Header] = accent;
+            style.Colors[ImGuiCol_CheckMark] = accent;
+            style.Colors[ImGuiCol_SliderGrab] = accent;
+            style.Colors[ImGuiCol_SliderGrabActive] = accent;
+            break;
+        }
+        case ps2xhub::ThemeMode::Dark:
+        default:
+            ImGui::StyleColorsDark(&style);
+            break;
+    }
+}
+
+void DrawSettingsWindow(HubUiState& state) {
+    if (!state.showSettings) return;
+    auto& lang = ps2xhub::Lang();
+
+    ImGui::SetNextWindowSize(ImVec2(560, 430), ImGuiCond_FirstUseEver);
+    if (!ImGui::Begin(lang.Tr("settings_btn"), &state.showSettings)) {
+        ImGui::End();
+        return;
+    }
+
+    ImGui::Text("%s", lang.Tr("menu_language"));
+    const char* langOptions[2] = {lang.Tr("lang_ptbr"), lang.Tr("lang_en")};
+    int langChoice = lang.IsEnglish() ? 1 : 0;
+    ImGui::SetNextItemWidth(320);
+    if (ImGui::Combo("##Language", &langChoice, langOptions, 2)) {
+        lang.Set(langChoice == 1 ? ps2xhub::Language::En : ps2xhub::Language::PtBR);
+    }
+
+    ImGui::Spacing();
+    ImGui::Text("%s", lang.Tr("theme_label"));
+    const char* themeOptions[3] = {lang.Tr("theme_dark"), lang.Tr("theme_light"),
+                                   lang.Tr("theme_custom")};
+    int themeChoice = lang.Theme() == ps2xhub::ThemeMode::Light
+                          ? 1
+                          : (lang.Theme() == ps2xhub::ThemeMode::Custom ? 2 : 0);
+    ImGui::SetNextItemWidth(320);
+    if (ImGui::Combo("##Theme", &themeChoice, themeOptions, 3)) {
+        const ps2xhub::ThemeMode theme = themeChoice == 1 ? ps2xhub::ThemeMode::Light
+                                           : (themeChoice == 2 ? ps2xhub::ThemeMode::Custom
+                                                               : ps2xhub::ThemeMode::Dark);
+        lang.SetTheme(theme);
+        ApplyTheme();
+    }
+    if (lang.Theme() == ps2xhub::ThemeMode::Custom) {
+        float* accent = lang.Accent().data();
+        if (ImGui::ColorEdit4(lang.Tr("accent_label"), accent)) {
+            lang.SaveAccent();
+            ApplyTheme();
+        }
+    }
+
+    ImGui::Spacing();
+    float fontSize = lang.FontSize();
+    ImGui::SetNextItemWidth(320);
+    if (ImGui::SliderFloat(lang.Tr("font_size_label"), &fontSize, 14.0f, 28.0f, "%.0f")) {
+        lang.SetFontSize(fontSize);
+        state.fontRebuildPending = true;
+    }
+
+    float uiScale = lang.UiScale();
+    ImGui::SetNextItemWidth(320);
+    if (ImGui::SliderFloat(lang.Tr("ui_scale_label"), &uiScale, 0.8f, 1.5f, "%.2f")) {
+        lang.SetUiScale(uiScale);
+        ImGui::GetIO().FontGlobalScale = uiScale;
+    }
+
+    bool maximized = lang.StartMaximized();
+    if (ImGui::Checkbox(lang.Tr("start_maximized"), &maximized)) {
+        lang.SetStartMaximized(maximized);
+    }
+
+    if (lang.IsAdvanced()) {
+        ImGui::Spacing();
+        int winW = lang.WindowWidth();
+        int winH = lang.WindowHeight();
+        ImGui::SetNextItemWidth(320);
+        bool sizeChanged = false;
+        sizeChanged |= ImGui::SliderInt(lang.Tr("win_width_label"), &winW, 960, 2560);
+        sizeChanged |= ImGui::SliderInt(lang.Tr("win_height_label"), &winH, 600, 1440);
+        if (sizeChanged) lang.SetWindowSize(winW, winH);
+    }
+
+    ImGui::Spacing();
+    ImGui::Separator();
+    if (ImGui::Button(lang.Tr("settings_close"), ImVec2(140, 32))) {
+        state.showSettings = false;
+    }
+
+    ImGui::End();
+}
+
 void DrawMainWindow(HubUiState& state, float fps) {
     auto& lang = ps2xhub::Lang();
     ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -854,8 +964,13 @@ void DrawMainWindow(HubUiState& state, float fps) {
             ImGui::EndMenu();
         }
 
-        // Toggle de modo: sempre visível no canto direito da barra de menus.
+        // Configurações e toggle de modo: sempre visíveis no canto direito da barra de menus.
         const float toggleWidth = 210.0f;
+        const float settingsWidth = ImGui::CalcTextSize(lang.Tr("settings_btn")).x + 16.0f;
+        ImGui::SetCursorPosX(ImGui::GetWindowWidth() - toggleWidth - settingsWidth - 16.0f);
+        if (ImGui::Button(lang.Tr("settings_btn"))) {
+            state.showSettings = true;
+        }
         ImGui::SetCursorPosX(ImGui::GetWindowWidth() - toggleWidth - 8.0f);
         DrawModeToggle();
         ImGui::EndMenuBar();
@@ -896,6 +1011,8 @@ void DrawMainWindow(HubUiState& state, float fps) {
         ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr("about_credit"));
     }
     ImGui::EndChild();
+
+    DrawSettingsWindow(state);
 
     ImGui::BeginChild("StatusBar", ImVec2(0, footerHeight), true);
     const int statusCode = state.analysisStatus.load();
@@ -954,20 +1071,24 @@ int main(int argc, char** argv) {
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
 
-    // Tamanho inicial limitado ao monitor atual (funciona em qualquer resolução).
-    int initialW = 1280;
-    int initialH = 800;
+    // Tamanho inicial (das preferências) limitado ao monitor atual.
+    int initialW = ps2xhub::Lang().WindowWidth();
+    int initialH = ps2xhub::Lang().WindowHeight();
     SDL_DisplayMode displayMode{};
     if (SDL_GetCurrentDisplayMode(0, &displayMode) == 0) {
-        if (displayMode.w > 0) initialW = displayMode.w < 1280 ? displayMode.w : 1280;
-        if (displayMode.h > 0) initialH = displayMode.h < 800 ? displayMode.h : 800;
+        if (displayMode.w > 0 && initialW > displayMode.w) initialW = displayMode.w;
+        if (displayMode.h > 0 && initialH > displayMode.h) initialH = displayMode.h;
+    }
+
+    SDL_WindowFlags windowFlags = static_cast<SDL_WindowFlags>(
+        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
+    if (ps2xhub::Lang().StartMaximized()) {
+        windowFlags = static_cast<SDL_WindowFlags>(windowFlags | SDL_WINDOW_MAXIMIZED);
     }
 
     SDL_Window* window = SDL_CreateWindow(
         "PS2Recomp Hub", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
-        initialW, initialH,
-        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_MAXIMIZED |
-            SDL_WINDOW_ALLOW_HIGHDPI);
+        initialW, initialH, windowFlags);
     if (window) {
         // Nunca menor que isto: o layout respira em qualquer monitor.
         SDL_SetWindowMinimumSize(window, 960, 600);
@@ -995,10 +1116,13 @@ int main(int argc, char** argv) {
     io.IniFilename = nullptr;
 
     if (!basePath.empty()) {
-        io.Fonts->AddFontFromFileTTF((basePath + "Font_1.ttf").c_str(), 18.0f);
+        ImFont* font = io.Fonts->AddFontFromFileTTF(
+            (basePath + "Font_1.ttf").c_str(), ps2xhub::Lang().FontSize());
+        if (!font) io.Fonts->AddFontDefault();
     }
+    io.FontGlobalScale = ps2xhub::Lang().UiScale();
 
-    ImGui::StyleColorsDark();
+    ApplyTheme();
 
     ImGui_ImplSDL2_InitForOpenGL(window, glContext);
     ImGui_ImplOpenGL3_Init("#version 130");
@@ -1025,6 +1149,19 @@ int main(int argc, char** argv) {
                 ValidateElf(event.drop.file, state.elf);
                 SDL_free(event.drop.file);
             }
+        }
+
+        // Reconstrução de fonte adiada: nunca mexer no atlas dentro do frame.
+        if (state.fontRebuildPending) {
+            state.fontRebuildPending = false;
+            io.Fonts->Clear();
+            ImFont* font = nullptr;
+            if (!basePath.empty()) {
+                font = io.Fonts->AddFontFromFileTTF((basePath + "Font_1.ttf").c_str(),
+                                                   ps2xhub::Lang().FontSize());
+            }
+            if (!font) io.Fonts->AddFontDefault();
+            io.Fonts->Build();
         }
 
         ImGui_ImplOpenGL3_NewFrame();

@@ -253,6 +253,19 @@
   existente (ex.: `ElfParser`) em vez de inventar comportamento novo nas bibliotecas.
   Saídas geradas pela UI são as mesmas que os CLIs produziriam com o mesmo `config.toml`.
 
+### 🟢/🔴 F4a Settings — dois erros de enum SDL2 no caminho (05/12/2026)
+- **Tipo:** 🟢 acerto com 🔴 erros de compilação nossos
+- **Contexto:** janela de configurações (tema/fonte/escala/janela) com persistência estendida
+  no `hub_settings.ini` e aplicação na inicialização, antes de criar a janela.
+- **Erros:** `SDL_WindowFlags` é enumeração sem `operator|=` nem conversão implícita de `int` —
+  dois erros seguidos (C2440/C3861 via overloads do Windows) até trocar por `static_cast` explícito.
+  A verificação intermediária abriu o exe **anterior** (build falho) — por isso a regra de só
+  declarar verde com exit 0 + horário do binário conferido foi reforçada.
+- **Evidência:** build exit 0; ini semeado com 8 chaves (tema claro, fonte 22, escala 1,25,
+  maximizado) lido sem erro e preservado; janela maximizada; exe oficial substituído (hash igual).
+  Sliders/cor pela UI aguardam confirmação manual.
+- **Lição/ação:** flags SDL calculadas são `static_cast<SDL_WindowFlags>(...)` sempre.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

@@ -23,6 +23,12 @@ enum class UiMode {
     Advanced,
 };
 
+enum class ThemeMode {
+    Dark,
+    Light,
+    Custom,
+};
+
 class LanguageManager {
 public:
     // Lê a preferência salva (se houver). Padrão: pt-BR.
@@ -36,6 +42,21 @@ public:
     void SetMode(UiMode mode);
     bool IsAdvanced() const { return m_mode == UiMode::Advanced; }
 
+    // Preferências visuais (Settings) — lidas na inicialização e salvas a cada mudança.
+    ThemeMode Theme() const { return m_theme; }
+    void SetTheme(ThemeMode theme);
+    float FontSize() const { return m_fontSize; }
+    void SetFontSize(float size);
+    float UiScale() const { return m_uiScale; }
+    void SetUiScale(float scale);
+    bool StartMaximized() const { return m_startMaximized; }
+    void SetStartMaximized(bool value);
+    int WindowWidth() const { return m_windowWidth; }
+    int WindowHeight() const { return m_windowHeight; }
+    void SetWindowSize(int width, int height);
+    std::array<float, 4>& Accent() { return m_accent; }
+    void SaveAccent();  // persiste a cor customizada atual
+
     // Traduz a chave; se não existir ou faltar tradução, volta ao pt-BR.
     const char* Tr(const char* key) const;
 
@@ -45,6 +66,13 @@ private:
 
     Language m_current = Language::PtBR;
     UiMode m_mode = UiMode::Simple;
+    ThemeMode m_theme = ThemeMode::Dark;
+    float m_fontSize = 18.0f;
+    float m_uiScale = 1.0f;
+    bool m_startMaximized = true;
+    int m_windowWidth = 1280;
+    int m_windowHeight = 800;
+    std::array<float, 4> m_accent = {0.20f, 0.50f, 0.85f, 1.0f};
     std::string m_settingsPath;
     std::map<std::string, std::array<const char*, 2>> m_table;  // [0]=pt-BR, [1]=en
 };

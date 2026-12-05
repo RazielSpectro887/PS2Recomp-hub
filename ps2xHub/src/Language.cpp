@@ -2,6 +2,7 @@
 // Copyright (C) 2026 RazielSpectro887. Licença GPL-3.0. Baseado no PS2Recomp (ran-j).
 #include "Language.hpp"
 
+#include <cstdio>
 #include <fstream>
 
 namespace ps2xhub {
@@ -152,24 +153,74 @@ void LanguageManager::Init(const std::string& settingsPath) {
         {"open_output", {"Abrir pasta de saída", "Open output folder"}},
         {"status_recompiling", {"Recompilando o jogo...", "Recompiling the game..."}},
         {"status_recomp_done", {"Recompilação concluída.", "Recompilation complete."}},
+        {"settings_btn", {"Configurações", "Settings"}},
+        {"theme_label", {"Tema:", "Theme:"}},
+        {"theme_dark", {"Escuro", "Dark"}},
+        {"theme_light", {"Claro", "Light"}},
+        {"theme_custom", {"Personalizado", "Custom"}},
+        {"accent_label", {"Cor do destaque", "Accent color"}},
+        {"font_size_label", {"Tamanho da fonte", "Font size"}},
+        {"ui_scale_label", {"Escala da interface", "UI scale"}},
+        {"start_maximized", {"Abrir maximizado", "Start maximized"}},
+        {"win_width_label", {"Largura inicial", "Initial width"}},
+        {"win_height_label", {"Altura inicial", "Initial height"}},
+        {"settings_close", {"Fechar", "Close"}},
     };
 
     m_current = Language::PtBR;
     m_mode = UiMode::Simple;
+    m_theme = ThemeMode::Dark;
+    m_fontSize = 18.0f;
+    m_uiScale = 1.0f;
+    m_startMaximized = true;
+    m_windowWidth = 1280;
+    m_windowHeight = 800;
+    m_accent = {0.20f, 0.50f, 0.85f, 1.0f};
     if (m_settingsPath.empty()) return;
 
     std::ifstream file(m_settingsPath);
     if (!file) return;
     std::string line;
     while (std::getline(file, line)) {
-        const std::string langPrefix = "language=";
-        const std::string modePrefix = "mode=";
-        if (line.rfind(langPrefix, 0) == 0) {
-            const std::string value = line.substr(langPrefix.size());
-            m_current = (value == "en") ? Language::En : Language::PtBR;
-        } else if (line.rfind(modePrefix, 0) == 0) {
-            const std::string value = line.substr(modePrefix.size());
-            m_mode = (value == "advanced") ? UiMode::Advanced : UiMode::Simple;
+        const auto startsWith = [&line](const char* prefix) {
+            const std::string p = prefix;
+            return line.rfind(p, 0) == 0 ? static_cast<int>(p.size()) : -1;
+        };
+        int n = 0;
+        try {
+            if ((n = startsWith("language=")) >= 0) {
+                m_current = (line.substr(static_cast<std::size_t>(n)) == "en") ? Language::En
+                                                                                 : Language::PtBR;
+            } else if ((n = startsWith("mode=")) >= 0) {
+                m_mode = (line.substr(static_cast<std::size_t>(n)) == "advanced") ? UiMode::Advanced
+                                                                                    : UiMode::Simple;
+            } else if ((n = startsWith("theme=")) >= 0) {
+                const std::string v = line.substr(static_cast<std::size_t>(n));
+                m_theme = (v == "light") ? ThemeMode::Light
+                            : (v == "custom") ? ThemeMode::Custom
+                                              : ThemeMode::Dark;
+            } else if ((n = startsWith("fontSize=")) >= 0) {
+                m_fontSize = std::stof(line.substr(static_cast<std::size_t>(n)));
+            } else if ((n = startsWith("uiScale=")) >= 0) {
+                m_uiScale = std::stof(line.substr(static_cast<std::size_t>(n)));
+            } else if ((n = startsWith("maximized=")) >= 0) {
+                m_startMaximized = line.substr(static_cast<std::size_t>(n)) != "0";
+            } else if ((n = startsWith("window=")) >= 0) {
+                const std::string v = line.substr(static_cast<std::size_t>(n));
+                const std::size_t x = v.find('x');
+                if (x != std::string::npos) {
+                    m_windowWidth = std::stoi(v.substr(0, x));
+                    m_windowHeight = std::stoi(v.substr(x + 1));
+                }
+            } else if ((n = startsWith("accent=")) >= 0) {
+                const std::string v = line.substr(static_cast<std::size_t>(n));
+                float r = 0, g = 0, b = 0, a = 1;
+                if (std::sscanf(v.c_str(), "%f,%f,%f,%f", &r, &g, &b, &a) == 4) {
+                    m_accent = {r, g, b, a};
+                }
+            }
+        } catch (...) {
+            // Linha inválida no ini: mantém o padrão atual e segue.
         }
     }
 }
@@ -197,12 +248,51 @@ void LanguageManager::SetMode(UiMode mode) {
     Save();
 }
 
+void LanguageManager::SetTheme(ThemeMode theme) {
+    m_theme = theme;
+    Save();
+}
+
+void LanguageManager::SetFontSize(float size) {
+    m_fontSize = size;
+    Save();
+}
+
+void LanguageManager::SetUiScale(float scale) {
+    m_uiScale = scale;
+    Save();
+}
+
+void LanguageManager::SetStartMaximized(bool value) {
+    m_startMaximized = value;
+    Save();
+}
+
+void LanguageManager::SetWindowSize(int width, int height) {
+    m_windowWidth = width;
+    m_windowHeight = height;
+    Save();
+}
+
+void LanguageManager::SaveAccent() {
+    Save();
+}
+
 void LanguageManager::Save() const {
     if (m_settingsPath.empty()) return;
     std::ofstream file(m_settingsPath);
     if (!file) return;
     file << "language=" << (m_current == Language::En ? "en" : "pt-BR") << "\n";
     file << "mode=" << (m_mode == UiMode::Advanced ? "advanced" : "simple") << "\n";
+    file << "theme="
+         << (m_theme == ThemeMode::Light ? "light" : (m_theme == ThemeMode::Custom ? "custom" : "dark"))
+         << "\n";
+    file << "fontSize=" << m_fontSize << "\n";
+    file << "uiScale=" << m_uiScale << "\n";
+    file << "maximized=" << (m_startMaximized ? 1 : 0) << "\n";
+    file << "window=" << m_windowWidth << "x" << m_windowHeight << "\n";
+    file << "accent=" << m_accent[0] << "," << m_accent[1] << "," << m_accent[2] << ","
+         << m_accent[3] << "\n";
 }
 
 }  // namespace ps2xhub

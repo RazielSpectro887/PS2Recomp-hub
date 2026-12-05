@@ -210,6 +210,11 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         contagem de `.cpp` gerados e botão para abrir a pasta de saída. Cópia oficial concluída.
         Indicador de versão semântica do Hub (**v0.0.1**, fonte única no CMake via
         `Version.hpp.in`) + base `v0.4` exibidos no Sobre e na barra de status.
+      - **F4a Settings (05/12/2026):** botão visível no topo abre a janela de configurações —
+        idioma, tema (Escuro/Claro/Personalizado com cor de destaque), tamanho da fonte
+        (reconstrução adiada para fora do frame), escala da UI, abrir maximizado e, no
+        Avançado, largura/altura iniciais. Tudo persistido no `hub_settings.ini` ao lado do exe
+        e aplicado na inicialização (antes da janela).
 - [ ] F2 — abrir ELF → analisar → Explorer/Inspector/Logs.
 - [ ] F3 — config/stubs/skip/patches/CSV/preview/recompilar.
 - [ ] F4 — diagnostics completo, settings, PT-BR.
