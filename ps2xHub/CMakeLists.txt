@@ -61,7 +61,7 @@ if(TARGET ps2_recomp_lib AND TARGET ps2_analyzer_lib)
 endif()
 
 if(WIN32)
-    target_link_libraries(ps2xHub PRIVATE SDL2::SDL2main comdlg32)
+    target_link_libraries(ps2xHub PRIVATE SDL2::SDL2main comdlg32 shell32)
     # Copia a DLL do SDL para a pasta do executável ao final do build.
     add_custom_command(TARGET ps2xHub POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different

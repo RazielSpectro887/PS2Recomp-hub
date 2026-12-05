@@ -18,6 +18,7 @@
 #include <map>
 #include <cstdio>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <future>
 #include <iostream>
@@ -38,6 +39,8 @@
 #endif
 #include <windows.h>
 #include <commdlg.h>
+#include <objbase.h>
+#include <shlobj.h>
 #endif
 
 namespace {
@@ -99,6 +102,17 @@ struct HubUiState {
     int selectedFuncIndex = -1;
     std::map<std::string, OverrideStatus> overrides;
 
+    // Ajustes + config (F3a)
+    char outputBuffer[1024] = "output";
+    char ghidraBuffer[1024] = "";
+    bool singleFile = false;
+    bool patchSyscalls = false;
+    bool patchCop0 = true;
+    bool patchCache = true;
+    std::string configPath;
+    bool configSaved = false;
+    std::string configError;
+
     // Análise (F2b1): job único em thread; UI nunca chama a lib no frame.
     std::atomic<bool> busy{false};
     std::atomic<int> analysisStatus{static_cast<int>(AnalysisStatus::Idle)};
@@ -148,6 +162,76 @@ void StartAnalysis(HubUiState& state) {
 }
 #endif
 
+#if defined(PS2X_HUB_LINKED_LIBS)
+// ConfigService (F3a): gera a base via analyzer (se ainda não existir), carrega a struct
+// completa com ConfigManager, aplica os campos da UI + estratégias e salva de volta.
+// Round-trip: patches/mmio/jump tables lidos são preservados no novo save (os comentários
+// e a seção [performance] do TOML gerado se perdem — comportamento do próprio ConfigManager).
+bool SaveHubConfig(HubUiState& state) {
+    state.configSaved = false;
+    state.configError.clear();
+    try {
+        std::error_code ec;
+        if (!std::filesystem::exists(state.configPath, ec)) {
+            std::shared_ptr<ps2recomp::ElfAnalyzer> analyzer;
+            {
+                std::lock_guard<std::mutex> lock(state.mutex);
+                analyzer = state.analyzer;
+            }
+            if (!analyzer || !analyzer->generateToml(state.configPath)) {
+                state.configError = "generateToml failed";
+                return false;
+            }
+        }
+
+        ps2recomp::ConfigManager manager(state.configPath);
+        ps2recomp::RecompilerConfig config = manager.loadConfig();
+
+        config.inputPath = state.elf.path;
+        config.outputPath = state.outputBuffer;
+        config.ghidraMapPath = state.ghidraBuffer;
+        config.singleFileOutput = state.singleFile;
+        config.patchSyscalls = state.patchSyscalls;
+        config.patchCop0 = state.patchCop0;
+        config.patchCache = state.patchCache;
+
+        const auto baseName = [](const std::string& entry) {
+            const std::size_t at = entry.find('@');
+            return at == std::string::npos ? entry : entry.substr(0, at);
+        };
+        const auto stripOverridden = [&](std::vector<std::string>& list) {
+            list.erase(std::remove_if(list.begin(), list.end(), [&](const std::string& entry) {
+                           return state.overrides.count(baseName(entry)) > 0;
+                       }),
+                       list.end());
+        };
+        stripOverridden(config.stubImplementations);
+        stripOverridden(config.skipFunctions);
+
+        for (const auto& [name, status] : state.overrides) {
+            if (status == OverrideStatus::Stub) {
+                if (std::find(config.stubImplementations.begin(), config.stubImplementations.end(),
+                              name) == config.stubImplementations.end()) {
+                    config.stubImplementations.push_back(name);
+                }
+            } else if (status == OverrideStatus::Skip) {
+                if (std::find(config.skipFunctions.begin(), config.skipFunctions.end(), name) ==
+                    config.skipFunctions.end()) {
+                    config.skipFunctions.push_back(name);
+                }
+            }
+        }
+
+        manager.saveConfig(config);
+        state.configSaved = true;
+        return true;
+    } catch (const std::exception& e) {
+        state.configError = e.what();
+        return false;
+    }
+}
+#endif
+
 bool ValidateElf(const std::string& path, ElfInfo& info) {
     info = ElfInfo{};
     info.path = path;
@@ -172,14 +256,13 @@ bool ValidateElf(const std::string& path, ElfInfo& info) {
 }
 
 #if defined(_WIN32)
-bool PickElfFile(std::string& outPath) {
+bool PickFileGeneric(const char* filter, std::string& outPath) {
     char buffer[MAX_PATH] = "";
     OPENFILENAMEA ofn{};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = GetActiveWindow();
     ofn.lpstrTitle = "PS2Recomp Hub";
-    ofn.lpstrFilter =
-        "Arquivos ELF (*.elf;*.77)\0*.elf;*.77\0Todos os arquivos (*.*)\0*.*\0";
+    ofn.lpstrFilter = filter;
     ofn.lpstrFile = buffer;
     ofn.nMaxFile = sizeof(buffer);
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
@@ -188,6 +271,25 @@ bool PickElfFile(std::string& outPath) {
         return true;
     }
     return false;
+}
+
+bool PickElfFile(std::string& outPath) {
+    return PickFileGeneric(
+        "Arquivos ELF (*.elf;*.77)\0*.elf;*.77\0Todos os arquivos (*.*)\0*.*\0", outPath);
+}
+
+bool PickFolder(std::string& outPath) {
+    BROWSEINFOA bi{};
+    bi.hwndOwner = GetActiveWindow();
+    bi.lpszTitle = "PS2Recomp Hub";
+    bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+    LPITEMIDLIST pidl = SHBrowseForFolderA(&bi);
+    if (!pidl) return false;
+    char buffer[MAX_PATH] = "";
+    const bool ok = SHGetPathFromIDListA(pidl, buffer) != FALSE;
+    CoTaskMemFree(pidl);
+    if (ok) outPath = buffer;
+    return ok;
 }
 #endif
 
@@ -219,7 +321,8 @@ void DrawSidebar(HubUiState& state) {
         state.analysisStatus.load() == static_cast<int>(AnalysisStatus::Done);
 
     for (int step = 0; step < 5; ++step) {
-        const bool done = (step == 0 && state.elf.valid) || (step == 1 && analysisDone);
+        const bool done = (step == 0 && state.elf.valid) || (step == 1 && analysisDone) ||
+                          (step == 3 && state.configSaved);
         const bool unlocked = step == 0 || (step == 1 ? state.elf.valid : analysisDone);
         const bool current = state.currentStep == step;
 
@@ -506,6 +609,89 @@ void DrawStepFunctions(HubUiState& state) {
 #endif
 }
 
+void DrawStepAdjust(HubUiState& state) {
+    auto& lang = ps2xhub::Lang();
+
+    ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr("step_adjust"));
+    ImGui::Separator();
+    ImGui::TextWrapped("%s", lang.Tr("adjust_hint"));
+    ImGui::Spacing();
+
+    ImGui::Text("%s", lang.Tr("output_folder"));
+    ImGui::SetNextItemWidth(520);
+    ImGui::InputText("##Output", state.outputBuffer, sizeof(state.outputBuffer));
+    ImGui::SameLine();
+#if defined(_WIN32)
+    if (ImGui::Button(lang.Tr("choose_folder"))) {
+        std::string picked;
+        if (PickFolder(picked)) {
+            std::snprintf(state.outputBuffer, sizeof(state.outputBuffer), "%s", picked.c_str());
+            state.configSaved = false;
+        }
+    }
+#endif
+
+    ImGui::Spacing();
+    ImGui::Text("%s", lang.Tr("ghidra_optional"));
+    ImGui::SetNextItemWidth(520);
+    ImGui::InputText("##Ghidra", state.ghidraBuffer, sizeof(state.ghidraBuffer));
+    ImGui::SameLine();
+#if defined(_WIN32)
+    if (ImGui::Button(lang.Tr("choose_csv"))) {
+        std::string picked;
+        if (PickFileGeneric("Arquivos CSV (*.csv)\0*.csv\0Todos os arquivos (*.*)\0*.*\0",
+                            picked)) {
+            std::snprintf(state.ghidraBuffer, sizeof(state.ghidraBuffer), "%s", picked.c_str());
+            state.configSaved = false;
+        }
+    }
+#endif
+
+    ImGui::Spacing();
+    ImGui::Checkbox(lang.Tr("single_file"), &state.singleFile);
+
+    if (lang.IsAdvanced()) {
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Text("%s", lang.Tr("advanced_patches_title"));
+        ImGui::Checkbox(lang.Tr("patch_syscalls_label"), &state.patchSyscalls);
+        ImGui::Checkbox(lang.Tr("patch_cop0_label"), &state.patchCop0);
+        ImGui::Checkbox(lang.Tr("patch_cache_label"), &state.patchCache);
+    }
+
+    std::size_t applied = 0;
+    for (const auto& [name, status] : state.overrides) {
+        (void)name;
+        if (status != OverrideStatus::Default) ++applied;
+    }
+    ImGui::Spacing();
+    ImGui::TextDisabled(lang.Tr("adjust_applied"), applied);
+
+    ImGui::Spacing();
+    ImGui::Separator();
+#if defined(PS2X_HUB_LINKED_LIBS)
+    if (ImGui::Button(lang.Tr("menu_save_config"), ImVec2(280, 40))) {
+        SaveHubConfig(state);
+    }
+#else
+    ImGui::BeginDisabled();
+    ImGui::Button(lang.Tr("menu_save_config"), ImVec2(280, 40));
+    ImGui::EndDisabled();
+#endif
+
+    if (state.configSaved) {
+        ImGui::Spacing();
+        ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), "%s %s",
+                           lang.Tr("config_saved"), state.configPath.c_str());
+    } else if (!state.configError.empty()) {
+        ImGui::Spacing();
+        ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("config_failed"));
+        if (lang.IsAdvanced()) {
+            ImGui::TextDisabled("%s", state.configError.c_str());
+        }
+    }
+}
+
 void DrawStepPlaceholder(const HubUiState& state, int step) {
     auto& lang = ps2xhub::Lang();
     ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr(kStepKeys[step]));
@@ -576,6 +762,8 @@ void DrawMainWindow(HubUiState& state, float fps) {
         DrawStepAnalyze(state);
     } else if (state.currentStep == 2) {
         DrawStepFunctions(state);
+    } else if (state.currentStep == 3) {
+        DrawStepAdjust(state);
     } else {
         DrawStepPlaceholder(state, state.currentStep);
     }
@@ -685,6 +873,10 @@ int main(int argc, char** argv) {
     ImGui_ImplOpenGL3_Init("#version 130");
 
     HubUiState state;
+    state.configPath = basePath + "config.toml";
+    if (!basePath.empty()) {
+        std::snprintf(state.outputBuffer, sizeof(state.outputBuffer), "%soutput", basePath.c_str());
+    }
 
     // Captura cout/cerr (logs das libs) para o painel — instalado antes do loop.
     auto redirector = std::make_unique<LogRedirector>(state.logs, state.mutex, state.logVersion);

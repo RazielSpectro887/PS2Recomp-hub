@@ -214,6 +214,22 @@
 - **Lição/ação:** estratégias ainda só em sessão — gravar no config é a F3. Lista confiada à
   confirmação manual do usuário (clicar/buscar/trocar estratégia).
 
+### 🟢 F3a ajustes + salvar config sem perder o round-trip (05/12/2026)
+- **Tipo:** 🟢 acerto (com limitação de upstream registrada)
+- **Contexto:** Passo 4 ganhou pasta de saída, CSV opcional, arquivo único e patches (Avançado);
+  `SaveHubConfig` gera a base com `generateToml` quando o arquivo não existe, carrega com
+  `ConfigManager::loadConfig`, aplica UI + estratégias e salva com `saveConfig`.
+- **Evidência:** configure exit 0 (97,6 s), build exit 0, janela maximizada verificada no
+  integrado e no oficial (hash idêntico após substituição). Smoke CLI prévio do analyzer:
+  11.045 funções, TOML de 1.260 linhas.
+- **Descoberta/limitação:** o merge remove entradas de stubs/skip pelo **nome-base** para
+  cobrir seletores `nome@0xENDEREÇO` que o `generateToml` emite para nomes duplicados.
+  Comentários e a seção `[performance]` não sobrevivem ao save — é o comportamento do
+  `ConfigManager` upstream (reescreve pelo toml11), não uma perda do Hub; os campos
+  analisáveis (`[patches]`, `[mmio]`, `[jump_tables]`, flags, listas) são preservados.
+- **Lição/ação:** conferir manualmente o `config.toml` gerado ao lado do exe após salvar
+  com estratégias trocadas; a recompilação em si é a F3b.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

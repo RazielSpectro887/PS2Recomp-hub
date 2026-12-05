@@ -198,6 +198,13 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         resumo ("N funções"); Passo 3 lista as funções com busca, cores/legendas por estratégia
         e inspector (endereço/tamanho/instruções + chamadores/chamadas no Avançado). Estratégias
         ficam só na sessão até a F3 gravar no config. Análise manual pela UI confirmada pelo usuário.
+      - **F3a ajustes + config (05/12/2026):** Passo 4 com pasta de saída (seletor de pasta),
+        CSV do Ghidra opcional (seletor), arquivo único e patches só no Avançado; botão Salvar
+        gera a base com `generateToml` (se não existir), carrega com `ConfigManager`, aplica
+        campos + estratégias (remove entradas pelo nome-base, inclusive seletores `nome@0x…`)
+        e salva preservando os campos lidos (`[patches]`, `[mmio]`, `[jump_tables]`).
+        Limitação conhecida: comentários e `[performance]` do TOML se perdem no save —
+        comportamento do próprio `ConfigManager` upstream.
 - [ ] F2 — abrir ELF → analisar → Explorer/Inspector/Logs.
 - [ ] F3 — config/stubs/skip/patches/CSV/preview/recompilar.
 - [ ] F4 — diagnostics completo, settings, PT-BR.
