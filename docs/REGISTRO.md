@@ -584,15 +584,35 @@
   detecção do SO e etiquetas corrigidas — mas a confirmação manual do editar-jump-tables +
   salvar/fluxo completo pelo usuário continua sendo a porteira do upload do Release.
 
+### 🟢 CSV do Ghidra múltiplo: lista ordenada + mescla no config (v0.1.3) (06/12/2026)
+- **Tipo:** 🟢 acerto (marco nomeado v0.1.3 do PLANO_03)
+- **Contexto:** decisão do usuário — o `ghidra_output` do upstream aceita um só arquivo
+  (`ElfParser::loadGhidraFunctionMap` limpa o mapa anterior), então a regra explícita é:
+  com 1 CSV o config guarda o caminho dele (comportamento atual intacto); com 2+ o Hub gera
+  `hub_ghidra_merged.csv` ao lado do `config.toml` (dedup pelo endereço inicial, **o último
+  arquivo vence**) e aponta o config para ele. Na análise, `importGhidraMap` é cumulativo
+  por endereço, então aplicar a lista em ordem usa a mesma regra.
+- **Evidência:** `ghidraBuffer` virou a lista `csvPaths` com helpers de adicionar/remover;
+  widget compartilhado `DrawGhidraCsvControls` no Passo 2 e nas Configurações (mesmo estado,
+  regra de co-localização), com status por arquivo (vermelho quando não encontrado), botão X,
+  contagem e nota de prioridade; `ResolveGhidraOutputForConfig`/`WriteMergedGhidraCsv` no
+  salvamento (falha na mescla aborta o save com erro explicado); chaves novas nas 6 línguas.
+  Build integrado exit 0 (`--parallel 1`), janela maximizada verificada no integrado e na
+  cópia oficial (hash idêntico), nenhum `ghidraBuffer` restante. **Teste manual do usuário
+  com 2 CSVs (lista → análise → salvar → merged conferido): passou tudo.**
+- **Lição/ação:** limitação do upstream vira regra visível na tela (`csv_note`), nunca
+  promessa escondida — e com 1 arquivo nada muda para quem já usava.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
 
-- [ ] Copiar o exe F2a.1 (maximizada/responsiva) para `build_hub\Release` — aguarda fechar a janela aberta.
-- [ ] Confirmação manual do usuário: troca de idioma pelo menu, seletor de arquivo, toggle de modos.
-- [ ] Consertar o `ps2xStudio` (pin de deps ou patch) — medida própria, quando fizer sentido.
-- [ ] F2b: análise real em thread (ElfAnalyzer) + lista de funções no Passo 3.
-- [ ] F3: ajustes + ConfigService round-trip; recompilar com preview do código real.
-- [ ] F4: modo Avançado completo (patches/mmio/jump tables/TOML cru), diagnostics 13 suítes, Settings com idioma.
-- [ ] F5: pacote Windows (runtime MSVC do usuário final incluso ou documentado) + publicação v0.1.
-- [ ] Upgrade para a `main` do upstream (38 commits) — plano próprio, com inventário refeito.
+- [ ] Confirmar explicitamente uma vez, no uso real: editar jump table no Passo 4 Avançado
+  salvando/lendo de volta e o backup automático em `backups\` a cada salvamento.
+- [ ] Decidir o destino da pasta solta `Artes do projeto/` na raiz (commitar as artes,
+  ignorar ou remover) — intocada até decisão.
+- [ ] Consertar o `ps2xStudio` (pin de deps ou patch) — medida própria; a substituição pelo
+  Hub segue o protocolo do PLANO_02 §8 (paridade total + aceite explícito).
+- [ ] v0.1.4: editor TOML com destaque + validação de parse antes de salvar (PLANO_03).
+- [ ] Upgrade para a `main` do upstream (38 commits à frente da v0.4) — marco v0.1.6, plano
+  próprio com inventário refeito e regressão completa.

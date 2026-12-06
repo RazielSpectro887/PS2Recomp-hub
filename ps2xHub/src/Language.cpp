@@ -43,7 +43,10 @@ void LanguageManager::PopulateEuropeanPortuguese() {
         {"save_log", "Guardar registo"},
         {"log_saved", "Registo guardado em:"},
         {"csv_note",
-         "O mesmo ficheiro é guardado na configuração (ghidra_output) ao guardar no passo 4."},
+         "Ao guardar no passo 4: com 1 ficheiro, a configuração guarda o caminho dele; com "
+         "2 ou mais, guarda o CSV mesclado hub_ghidra_merged.csv ao lado da configuração."},
+        {"csv_priority_note",
+         "Aplicados na ordem da lista — em endereços repetidos, o último ficheiro vence."},
     };
 }
 
@@ -238,9 +241,15 @@ void LanguageManager::PopulateSpanish() {
         {"csv_imported", "CSV aplicado a las funciones."},
         {"csv_import_failed", "Error al aplicar el CSV. Consulta el registro."},
         {"csv_note",
-         "El mismo archivo se guarda en la configuración (ghidra_output) al guardar en el paso 4."},
+         "Al guardar en el paso 4: con 1 archivo, la configuración guarda su ruta; con 2 o "
+         "más, guarda el CSV fusionado hub_ghidra_merged.csv junto a la configuración."},
         {"csv_none", "Ningún CSV elegido (opcional)."},
         {"csv_not_found", "Archivo no encontrado."},
+        {"csv_add_btn", "Añadir a la lista"},
+        {"csv_remove_tip", "Quitar de la lista"},
+        {"csv_list_count", "%zu CSV en la lista:"},
+        {"csv_priority_note",
+         "Se aplican en el orden de la lista: en direcciones repetidas gana el último archivo."},
     };
 }
 
@@ -411,9 +420,13 @@ void LanguageManager::PopulateChinese() {
         {"csv_import_btn", "应用到分析器"},
         {"csv_imported", "CSV 已应用到函数。"},
         {"csv_import_failed", "应用 CSV 失败。请查看日志。"},
-        {"csv_note", "同一文件将在第 4 步保存时写入配置 (ghidra_output)。"},
+        {"csv_note", "在第 4 步保存时：1 个文件则配置保存其路径；2 个以上则保存合并的 CSV hub_ghidra_merged.csv（位于配置文件旁）。"},
         {"csv_none", "未选择 CSV（可选）。"},
         {"csv_not_found", "未找到文件。"},
+        {"csv_add_btn", "添加到列表"},
+        {"csv_remove_tip", "从列表中删除"},
+        {"csv_list_count", "列表中的 CSV（%zu 个）："},
+        {"csv_priority_note", "按列表顺序应用——地址重复时以最后一个文件为准。"},
     };
 }
 
@@ -590,9 +603,13 @@ void LanguageManager::PopulateJapanese() {
         {"csv_import_btn", "アナライザに適用"},
         {"csv_imported", "CSV を関数に適用しました。"},
         {"csv_import_failed", "CSV の適用に失敗しました。ログを確認してください。"},
-        {"csv_note", "同じファイルが手順4で保存するとき設定 (ghidra_output) に保存されます。"},
+        {"csv_note", "手順4で保存するとき：ファイルが1つの場合はそのパス、2つ以上の場合は設定ファイルの横にある結合済み CSV hub_ghidra_merged.csv が保存されます。"},
         {"csv_none", "CSV は選択されていません（任意）。"},
         {"csv_not_found", "ファイルが見つかりません。"},
+        {"csv_add_btn", "リストに追加"},
+        {"csv_remove_tip", "リストから削除"},
+        {"csv_list_count", "リスト内の CSV（%zu 件）："},
+        {"csv_priority_note", "リストの順序で適用されます。アドレスが重複する場合は最後のファイルが優先されます。"},
     };
 }
 
@@ -864,11 +881,19 @@ void LanguageManager::Init(const std::string& settingsPath) {
         {"csv_import_failed",
          {"Falha ao aplicar o CSV. Veja o log.", "Failed to apply the CSV. See the log."}},
         {"csv_note",
-         {"O mesmo arquivo é salvo no config (ghidra_output) ao salvar no passo 4.",
-          "The same file is saved into the config (ghidra_output) when you save in step 4."}},
+         {"Ao salvar no passo 4: com 1 arquivo, o config guarda o caminho dele; com 2 ou "
+          "mais, guarda o CSV mesclado hub_ghidra_merged.csv ao lado do config.",
+          "When saving in step 4: with 1 file, the config keeps its path; with 2 or more, "
+          "it keeps the merged CSV hub_ghidra_merged.csv next to the config."}},
         {"csv_none",
          {"Nenhum CSV escolhido (opcional).", "No CSV chosen (optional)."}},
         {"csv_not_found", {"Arquivo não encontrado.", "File not found."}},
+        {"csv_add_btn", {"Adicionar à lista", "Add to list"}},
+        {"csv_remove_tip", {"Remover da lista", "Remove from list"}},
+        {"csv_list_count", {"%zu CSV(s) na lista:", "%zu CSV(s) in the list:"}},
+        {"csv_priority_note",
+         {"Aplicados na ordem da lista — em endereços repetidos, o último arquivo vence.",
+          "Applied in list order — for repeated addresses, the last file wins."}},
     };
 
     PopulateEuropeanPortuguese();

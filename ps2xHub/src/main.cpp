@@ -182,7 +182,11 @@ struct HubUiState {
 
     // Ajustes + config (F3a)
     char outputBuffer[1024] = "output";
-    char ghidraBuffer[1024] = "";
+    // CSVs do Ghidra (v0.1.3): lista ordenada — o último vence em endereços repetidos.
+    // O campo de texto/commit é só rascunho de entrada; a lista é o estado compartilhado
+    // entre o Passo 2 e as Configurações (funções que se complementam moram no mesmo lugar).
+    std::vector<std::string> csvPaths;
+    char csvInputBuffer[1024] = "";
     bool csvApplied = false;
     bool csvImportFailed = false;
     bool singleFile = false;
@@ -232,28 +236,70 @@ struct HubUiState {
 #endif
 };
 
+std::string TrimCsvField(const std::string& text) {
+    std::size_t first = 0;
+    while (first < text.size() && std::isspace(static_cast<unsigned char>(text[first]))) first++;
+    std::size_t last = text.size();
+    while (last > first && std::isspace(static_cast<unsigned char>(text[last - 1]))) last--;
+    return text.substr(first, last - first);
+}
+
+// Adiciona um CSV à lista (ignora vazio e duplicado exato) e invalida estados derivados.
+void AddCsvPath(HubUiState& state, const std::string& rawPath) {
+    const std::string path = TrimCsvField(rawPath);
+    if (path.empty()) return;
+    if (std::find(state.csvPaths.begin(), state.csvPaths.end(), path) != state.csvPaths.end()) return;
+    state.csvPaths.push_back(path);
+    state.csvApplied = false;
+    state.csvImportFailed = false;
+    state.configSaved = false;
+}
+
+void RemoveCsvPathAt(HubUiState& state, std::size_t index) {
+    if (index >= state.csvPaths.size()) return;
+    state.csvPaths.erase(state.csvPaths.begin() + static_cast<std::ptrdiff_t>(index));
+    state.csvApplied = false;
+    state.csvImportFailed = false;
+    state.configSaved = false;
+}
+
+#if defined(PS2X_HUB_LINKED_LIBS)
+// Aplica a lista inteira, em ordem, ao analisador. importGhidraMap renomeia por endereço
+// ou acrescenta a função — chamá-lo em sequência é cumulativo e o último arquivo vence
+// em endereços repetidos (mesma regra do CSV mesclado no config, ver WriteMergedGhidraCsv).
+bool ApplyCsvPathsToAnalyzer(const std::shared_ptr<ps2recomp::ElfAnalyzer>& analyzer,
+                             const std::vector<std::string>& paths) {
+    if (!analyzer || paths.empty()) return false;
+    bool allOk = true;
+    for (const std::string& path : paths) {
+        if (!analyzer->importGhidraMap(path)) allOk = false;
+    }
+    return allOk;
+}
+#endif
+
 #if defined(PS2X_HUB_LINKED_LIBS)
 void StartAnalysis(HubUiState& state) {
     if (state.busy.exchange(true)) return;
     state.analysisStatus.store(static_cast<int>(AnalysisStatus::Running));
     const std::string path = state.elf.path;
-    const std::string ghidraPath = state.ghidraBuffer;
-    state.worker = std::async(std::launch::async, [&state, path, ghidraPath]() {
+    const std::vector<std::string> csvPaths = state.csvPaths;
+    state.worker = std::async(std::launch::async, [&state, path, csvPaths]() {
         try {
             auto analyzer = std::make_shared<ps2recomp::ElfAnalyzer>(path);
             bool ok = analyzer->analyze();
             bool csvOk = true;
-            if (ok && !ghidraPath.empty()) {
-                // Mapa do Ghidra aplicado junto da análise, ainda na thread: o analisador
-                // só é publicado depois, então a lista já nasce com os nomes do mapa.
-                csvOk = analyzer->importGhidraMap(ghidraPath);
+            if (ok && !csvPaths.empty()) {
+                // Mapas do Ghidra aplicados junto da análise, ainda na thread, em ordem:
+                // o analisador só é publicado depois, então a lista já nasce nomeada.
+                csvOk = ApplyCsvPathsToAnalyzer(analyzer, csvPaths);
             }
             {
                 std::lock_guard<std::mutex> lock(state.mutex);
                 if (ok) {
                     state.analyzer = analyzer;
-                    state.csvApplied = csvOk && !ghidraPath.empty();
-                    state.csvImportFailed = !csvOk && !ghidraPath.empty();
+                    state.csvApplied = csvOk && !csvPaths.empty();
+                    state.csvImportFailed = !csvOk && !csvPaths.empty();
                     state.analysisStatus.store(static_cast<int>(AnalysisStatus::Done));
                 } else {
                     state.analysisStatus.store(static_cast<int>(AnalysisStatus::Failed));
@@ -324,6 +370,86 @@ bool BackupConfigFile(const std::string& configPath) {
     return true;
 }
 
+// Mescla vários CSVs do Ghidra num só (regra explícita do ghidra_output, PLANO_03 v0.1.3):
+// o upstream aceita um único arquivo no config, então com 2+ CSVs na lista geramos
+// hub_ghidra_merged.csv ao lado do config, com dedup pelo endereço inicial — o último
+// arquivo vence, mesma regra de ApplyCsvPathsToAnalyzer. Linhas vão verbatim (sem inventar
+// dados); cabeçalho (Name,...) é descartado e reemitido uma vez; linhas sem os campos
+// mínimos que o parser exige são ignoradas, como os dois importadores já fazem.
+bool WriteMergedGhidraCsv(const std::vector<std::string>& paths, const std::string& destPath,
+                          std::size_t& outRows, std::string& error) {
+    std::vector<std::string> order;
+    std::map<std::string, std::string> byStart;
+    for (const std::string& path : paths) {
+        std::ifstream file(path);
+        if (!file) {
+            error = "não consegui abrir " + path;
+            return false;
+        }
+        std::string line;
+        bool firstLine = true;
+        while (std::getline(file, line)) {
+            if (!line.empty() && line.back() == '\r') line.pop_back();
+            if (firstLine && line.find("Name") != std::string::npos) {
+                firstLine = false;
+                continue;
+            }
+            firstLine = false;
+            if (TrimCsvField(line).empty()) continue;
+            const std::size_t c1 = line.find(',');
+            if (c1 == std::string::npos) continue;
+            const std::size_t c2 = line.find(',', c1 + 1);
+            if (c2 == std::string::npos) continue;
+            std::string key = TrimCsvField(line.substr(c1 + 1, c2 - c1 - 1));
+            for (char& ch : key) ch = static_cast<char>(std::tolower(static_cast<unsigned char>(ch)));
+            if (key.empty()) continue;
+            if (byStart.find(key) == byStart.end()) order.push_back(key);
+            byStart[key] = line;
+        }
+    }
+    std::ofstream out(destPath, std::ios::binary | std::ios::trunc);
+    if (!out) {
+        error = "não consegui escrever " + destPath;
+        return false;
+    }
+    out << "Name,Start,End,Size\n";
+    for (const std::string& key : order) out << byStart[key] << "\n";
+    outRows = order.size();
+    return static_cast<bool>(out);
+}
+
+// O que vai para ghidra_output: 0 CSVs -> ""; 1 -> o caminho dele (comportamento atual);
+// 2+ -> hub_ghidra_merged.csv gerado ao lado do config. Falha na mescla aborta o salvamento
+// (config incoerente é pior que config não salvo) e explica em configError.
+std::string ResolveGhidraOutputForConfig(HubUiState& state, bool& ok) {
+    ok = true;
+    if (state.csvPaths.empty()) return "";
+    if (state.csvPaths.size() == 1) return state.csvPaths.front();
+    namespace fs = std::filesystem;
+    const fs::path configPath(state.configPath);
+    fs::path dest = configPath.parent_path() / "hub_ghidra_merged.csv";
+    if (dest.parent_path().empty()) dest = "hub_ghidra_merged.csv";
+    std::size_t rows = 0;
+    std::string error;
+    if (!WriteMergedGhidraCsv(state.csvPaths, dest.string(), rows, error)) {
+        state.configError = "Falha ao mesclar os CSVs do Ghidra: " + error +
+                            ". O config não foi salvo — corrija a lista e salve de novo.";
+        ok = false;
+        return "";
+    }
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        char buf[256];
+        std::snprintf(buf, sizeof(buf),
+                      "[Hub] ghidra_output: %zu CSVs mesclados -> hub_ghidra_merged.csv "
+                      "(%zu linhas; em endereços repetidos, o último arquivo venceu).",
+                      state.csvPaths.size(), rows);
+        state.logs.push_back(buf);
+        state.logVersion.fetch_add(1);
+    }
+    return dest.string();
+}
+
 bool SaveHubConfig(HubUiState& state) {
     state.configSaved = false;
     state.configError.clear();
@@ -346,7 +472,9 @@ bool SaveHubConfig(HubUiState& state) {
 
         config.inputPath = state.elf.path;
         config.outputPath = state.outputBuffer;
-        config.ghidraMapPath = state.ghidraBuffer;
+        bool ghidraOk = true;
+        config.ghidraMapPath = ResolveGhidraOutputForConfig(state, ghidraOk);
+        if (!ghidraOk) return false;
         config.singleFileOutput = state.singleFile;
         config.patchSyscalls = state.patchSyscalls;
         config.patchCop0 = state.patchCop0;
@@ -640,16 +768,18 @@ void StartDiagnostics(HubUiState& state) {
 #endif
 
 #if defined(PS2X_HUB_LINKED_LIBS)
-// Aplica o CSV escolhido ao analisador atual (chamado na thread da UI a partir das
+// Aplica a lista de CSVs ao analisador atual (chamado na thread da UI a partir das
 // Configurações ou do Passo 2, como o Studio já fazia; nunca durante um job em thread).
 bool ApplyCsvToAnalyzer(HubUiState& state) {
     std::shared_ptr<ps2recomp::ElfAnalyzer> analyzer;
+    std::vector<std::string> paths;
     {
         std::lock_guard<std::mutex> lock(state.mutex);
         analyzer = state.analyzer;
+        paths = state.csvPaths;
     }
-    if (!analyzer || state.ghidraBuffer[0] == '\0') return false;
-    const bool ok = analyzer->importGhidraMap(state.ghidraBuffer);
+    if (!analyzer || paths.empty()) return false;
+    const bool ok = ApplyCsvPathsToAnalyzer(analyzer, paths);
     state.csvApplied = ok;
     state.csvImportFailed = !ok;
     return ok;
@@ -861,6 +991,61 @@ void DrawStepPickGame(HubUiState& state) {
 
 void DrawLogs(HubUiState& state, float height = 190.0f);
 
+// Lista de CSVs do Ghidra (v0.1.3): um só widget, usado no Passo 2 (onde a análise
+// acontece) e nas Configurações (onde se gerencia) — mesmo estado csvPaths nos dois
+// lugares, pela regra de co-localização. Status por arquivo: vermelho quando não existe.
+void DrawGhidraCsvControls(HubUiState& state, const char* inputId, bool showNote) {
+    auto& lang = ps2xhub::Lang();
+    ImGui::Text("%s", lang.Tr("ghidra_optional"));
+    ImGui::SetNextItemWidth(520);
+    ImGui::InputText(inputId, state.csvInputBuffer, sizeof(state.csvInputBuffer));
+    ImGui::SameLine();
+#if defined(_WIN32)
+    if (ImGui::Button(lang.Tr("choose_csv"))) {
+        std::string picked;
+        if (PickFileGeneric("Arquivos CSV (*.csv)\0*.csv\0Todos os arquivos (*.*)\0*.*\0",
+                            picked)) {
+            AddCsvPath(state, picked);
+            state.csvInputBuffer[0] = '\0';
+        }
+    }
+    ImGui::SameLine();
+#endif
+    if (ImGui::Button(lang.Tr("csv_add_btn"))) {
+        AddCsvPath(state, state.csvInputBuffer);
+        state.csvInputBuffer[0] = '\0';
+    }
+    if (state.csvPaths.empty()) {
+        ImGui::TextDisabled("%s", lang.Tr("csv_none"));
+    } else {
+        ImGui::Text("%s", lang.Tr("csv_list_count"), state.csvPaths.size());
+        int removeIndex = -1;
+        for (std::size_t i = 0; i < state.csvPaths.size(); ++i) {
+            const std::string& path = state.csvPaths[i];
+            std::error_code ec;
+            const bool exists = std::filesystem::exists(path, ec);
+            ImGui::PushID(static_cast<int>(i));
+            if (exists) {
+                ImGui::Text("  %zu. %s", i + 1, path.c_str());
+            } else {
+                ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "  %zu. %s (%s)", i + 1,
+                                   path.c_str(), lang.Tr("csv_not_found"));
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("X")) removeIndex = static_cast<int>(i);
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", lang.Tr("csv_remove_tip"));
+            ImGui::PopID();
+        }
+        if (removeIndex >= 0) {
+            RemoveCsvPathAt(state, static_cast<std::size_t>(removeIndex));
+        }
+        ImGui::TextDisabled("%s", lang.Tr("csv_priority_note"));
+    }
+    if (showNote) {
+        ImGui::TextDisabled("%s", lang.Tr("csv_note"));
+    }
+}
+
 void DrawStepAnalyze(HubUiState& state) {
     auto& lang = ps2xhub::Lang();
     const int status = state.analysisStatus.load();
@@ -870,33 +1055,8 @@ void DrawStepAnalyze(HubUiState& state) {
     ImGui::TextWrapped("%s", lang.Tr("analyze_hint"));
     ImGui::Spacing();
 
-    // CSV do Ghidra também mora aqui: faz parte da análise (mesmo campo das Configurações).
-    ImGui::Text("%s", lang.Tr("ghidra_optional"));
-    ImGui::SetNextItemWidth(520);
-    if (ImGui::InputText("##GhidraStep2", state.ghidraBuffer, sizeof(state.ghidraBuffer))) {
-        state.csvApplied = false;
-        state.csvImportFailed = false;
-        state.configSaved = false;
-    }
-    ImGui::SameLine();
-#if defined(_WIN32)
-    if (ImGui::Button(lang.Tr("choose_csv"))) {
-        std::string picked;
-        if (PickFileGeneric("Arquivos CSV (*.csv)\0*.csv\0Todos os arquivos (*.*)\0*.*\0",
-                            picked)) {
-            std::snprintf(state.ghidraBuffer, sizeof(state.ghidraBuffer), "%s", picked.c_str());
-            state.csvApplied = false;
-            state.csvImportFailed = false;
-            state.configSaved = false;
-        }
-    }
-#endif
-    if (state.ghidraBuffer[0] != '\0') {
-        std::error_code ec;
-        if (!std::filesystem::exists(state.ghidraBuffer, ec)) {
-            ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("csv_not_found"));
-        }
-    }
+    // CSVs do Ghidra também moram aqui: fazem parte da análise (mesma lista das Configurações).
+    DrawGhidraCsvControls(state, "##GhidraStep2", false);
     ImGui::Spacing();
 
 #if defined(PS2X_HUB_LINKED_LIBS)
@@ -923,7 +1083,7 @@ void DrawStepAnalyze(HubUiState& state) {
         const std::size_t count = analyzer ? analyzer->getFunctions().size() : 0;
         ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), lang.Tr("analysis_done"), count);
         ImGui::Spacing();
-        if (state.ghidraBuffer[0] != '\0') {
+        if (!state.csvPaths.empty()) {
             if (ImGui::Button(lang.Tr("csv_import_btn"), ImVec2(280, 34))) {
                 ApplyCsvToAnalyzer(state);
             }
@@ -1338,8 +1498,11 @@ void DrawStepAdjust(HubUiState& state) {
 
     ImGui::Spacing();
     ImGui::Text("%s", lang.Tr("ghidra_optional"));
-    if (state.ghidraBuffer[0] != '\0') {
-        ImGui::Text("%s", state.ghidraBuffer);
+    if (!state.csvPaths.empty()) {
+        ImGui::Text("%s", lang.Tr("csv_list_count"), state.csvPaths.size());
+        for (const std::string& path : state.csvPaths) {
+            ImGui::Text("  %s", path.c_str());
+        }
     } else {
         ImGui::TextDisabled("%s", lang.Tr("csv_none"));
     }
@@ -1723,37 +1886,11 @@ void DrawSettingsWindow(HubUiState& state) {
         if (sizeChanged) lang.SetWindowSize(winW, winH);
     }
 
-    // CSV do Ghidra: mora nas Configurações (decisão do usuário) e vale para os dois modos.
+    // CSVs do Ghidra: lista completa nas Configurações (mesmo estado do Passo 2) e vale
+    // para os dois modos. Com 2+ arquivos, o config salva o mesclado — ver csv_note.
     ImGui::Spacing();
     ImGui::Separator();
-    ImGui::Text("%s", lang.Tr("ghidra_optional"));
-    ImGui::SetNextItemWidth(380);
-    if (ImGui::InputText("##GhidraSettings", state.ghidraBuffer, sizeof(state.ghidraBuffer))) {
-        state.csvApplied = false;
-        state.csvImportFailed = false;
-        state.configSaved = false;
-    }
-    ImGui::SameLine();
-#if defined(_WIN32)
-    if (ImGui::Button(lang.Tr("choose_csv"))) {
-        std::string picked;
-        if (PickFileGeneric("Arquivos CSV (*.csv)\0*.csv\0Todos os arquivos (*.*)\0*.*\0",
-                            picked)) {
-            std::snprintf(state.ghidraBuffer, sizeof(state.ghidraBuffer), "%s", picked.c_str());
-            state.csvApplied = false;
-            state.csvImportFailed = false;
-            state.configSaved = false;
-        }
-    }
-    ImGui::SameLine();
-#endif
-    if (ImGui::Button("X")) {
-        state.ghidraBuffer[0] = '\0';
-        state.csvApplied = false;
-        state.csvImportFailed = false;
-        state.configSaved = false;
-    }
-    ImGui::TextDisabled("%s", lang.Tr("csv_note"));
+    DrawGhidraCsvControls(state, "##GhidraSettings", true);
 #if defined(PS2X_HUB_LINKED_LIBS)
     {
         std::shared_ptr<ps2recomp::ElfAnalyzer> analyzer;
@@ -1761,7 +1898,7 @@ void DrawSettingsWindow(HubUiState& state) {
             std::lock_guard<std::mutex> lock(state.mutex);
             analyzer = state.analyzer;
         }
-        const bool canImport = analyzer && state.ghidraBuffer[0] != '\0' && !state.busy.load();
+        const bool canImport = analyzer && !state.csvPaths.empty() && !state.busy.load();
         if (!canImport) ImGui::BeginDisabled();
         if (ImGui::Button(lang.Tr("csv_import_btn"), ImVec2(220, 32))) {
             ApplyCsvToAnalyzer(state);
@@ -1773,12 +1910,6 @@ void DrawSettingsWindow(HubUiState& state) {
     ImGui::Button(lang.Tr("csv_import_btn"), ImVec2(220, 32));
     ImGui::EndDisabled();
 #endif
-    if (state.ghidraBuffer[0] != '\0') {
-        std::error_code ec;
-        if (!std::filesystem::exists(state.ghidraBuffer, ec)) {
-            ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("csv_not_found"));
-        }
-    }
     if (state.csvApplied) {
         ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), "%s", lang.Tr("csv_imported"));
     } else if (state.csvImportFailed) {

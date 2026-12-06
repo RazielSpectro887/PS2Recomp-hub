@@ -242,6 +242,15 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         com atalho para as Configurações. O mesmo campo também mora no **Passo 2 (Análise)** —
         funções que se complementam ficam no mesmo lugar: escolhendo o CSV antes de analisar,
         o mapa é aplicado ainda na thread de análise e a lista já nasce com os nomes.
+      - **CSV múltiplo do Ghidra (v0.1.3, 06/12/2026):** o campo único virou **lista ordenada**
+        de CSVs (adicionar pelo caminho ou pelo seletor, remover com `X`, status por arquivo —
+        vermelho quando não encontrado), com o mesmo widget/estado no Passo 2 e nas
+        Configurações. Na análise os arquivos são aplicados em ordem (em endereços repetidos,
+        o último vence). No salvamento, regra explícita do `ghidra_output`: com 1 arquivo o
+        config guarda o caminho dele (inalterado); com 2+ o Hub gera
+        `hub_ghidra_merged.csv` ao lado do `config.toml` (dedup por endereço, último vence)
+        e aponta o config para o mesclado — falha de leitura/escrita aborta o save com erro
+        explicado. Teste manual do usuário com 2 CSVs: passou tudo.
       - **Tutorial do Avançado (05/12/2026):** primeira ativação do modo Avançado abre janela
         de boas-vindas dispensável (persistida como `advancedTour=1`); tooltips explicativos na
         estratégia da função, nos patches avançados e no botão de diagnóstico; menu Ajuda →
