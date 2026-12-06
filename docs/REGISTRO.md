@@ -704,6 +704,22 @@
 - **Lição/ação:** dado que o original já produz (decodificação) vira tela só por
   apresentação — nenhuma instrução é re-decodificada nem reinterpretada pelo Hub.
 
+### 🔴 Diagnóstico: falha no teste de semáforo é corrida do teste upstream (06/12/2026)
+- **Tipo:** 🔴 investigação (não é regressão do Hub)
+- **Evidência:** usuário rodou o Diagnóstico no Hub → 1 falha ("Semaphore
+  poll/signal remains stable under host-thread contention"). Reprodutível no CLI:
+  `ps2x_tests.exe` 3 rodadas = **262/263**, mesma asserção — *"contended SignalSema
+  should observe successful releases"* (`signalOkCount == 0`).
+- **Causa raiz:** `SignalSema` (ps2xRuntime/Sync.cpp) retorna `KE_SEMA_OVF` quando
+  `count >= maxCount`; o teste cria semáforo com max=1/init=1 e dispara poller e
+  signaler com 64 tentativas cada, **sem retry nem yield**. Se o signaler escalona
+  primeiro, queima as 64 tentativas com overflow antes de o poller consumir —
+  zero sucessos por corrida de escalonamento, não por defeito do runtime. O Hub não
+  tocou em `Sync.cpp` nem no teste; o painel de Diagnóstico está certo ao mostrar.
+- **Ação:** nenhuma alteração de runtime/teste nesta medida. Corrigir o teste
+  (signaler repetir até obter sucesso, ex. laço com teto) fica como **medida própria
+  futura** — mexe só no `ps2xTest`, nunca mascara o runtime — se o usuário aprovar.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
