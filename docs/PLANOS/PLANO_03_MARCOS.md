@@ -52,3 +52,8 @@
    (rotação dos mais recentes, por disciplina de disco). É garantia interna transversal —
    não consome unidade de versão própria; restauração manual ganha tela própria só se o
    uso real mostrar necessidade.
+7. **Publicação espaçada no GitHub** (decisão do usuário, 06/12/2026): Releases públicos só
+   em saltos com ganho real acumulado — o próximo é a **v0.1.9**. Os números intermediários
+   continuam sendo consumidos internamente pelos marcos (commits na branch `hub`), sem
+   pacote, tag ou Release próprios; o empacotamento (`build-dist`) e as notas em
+   `docs/RELEASES/` voltam só na v0.1.9, salvo decisão expressa em contrário.

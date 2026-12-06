@@ -620,6 +620,17 @@
   Release do fork, notas de `docs/RELEASES/v0.1.3.md` no modelo padrão). Marco v0.1.3
   encerrado; próximo da escada: v0.1.4 (editor TOML com destaque + validação).
 
+### 🟣 Publicações no GitHub espaçadas: próximo Release só na v0.1.9 (06/12/2026)
+- **Tipo:** 🟣 decisão do usuário
+- **Regra:** não publicar Release a cada marco — segurar as atualizações públicas até haver
+  ganho real acumulado. O projeto continua recebendo os números da escada internamente
+  (v0.1.4, v0.1.5…), com commits de desenvolvimento na branch `hub`, mas **sem Release,
+  sem tag de versão e sem pacote** até a **v0.1.9**, quando a mudança acumulada (editor
+  TOML, Build & Run, upgrade do upstream, CI…) for grande de verdade.
+- **Efeito prático:** os marcos v0.1.4–v0.1.8 não têm empacotamento próprio; o
+  `build-dist` e as notas em `docs/RELEASES/` voltam só na v0.1.9 — salvo decisão expressa
+  em contrário do usuário.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
