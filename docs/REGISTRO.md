@@ -694,6 +694,16 @@
   melhor que feature nova; e o Avançado cresce expondo o que o original já produz —
   sem hex editável, sem chaves novas, sem comportamento inventado.
 
+### 🟢 Inspector avançado A2: aba de instruções decodificadas (06/12/2026)
+- **Tipo:** 🟢 acerto (segunda parte do "Avançado de verdade")
+- **Evidência:** só no Avançado, o inspector do Passo 3 ganhou a aba **Instruções**
+  entre Detalhes e Hex: `ImGuiListClipper` sobre as instruções já decodificadas pelo
+  analisador (`endereço + disassembly + marcas CALL/JMP/BR/RET/MMI/VU/MMIO/DS`), em
+  caixa rolável. No Simples a aba nem existe. Build exit 0, maximizada verificada,
+  oficial por hash. **Teste manual do usuário: passou tudo.**
+- **Lição/ação:** dado que o original já produz (decodificação) vira tela só por
+  apresentação — nenhuma instrução é re-decodificada nem reinterpretada pelo Hub.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

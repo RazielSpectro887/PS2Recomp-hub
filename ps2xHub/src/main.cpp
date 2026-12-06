@@ -1531,6 +1531,31 @@ void DrawStepFunctions(HubUiState& state) {
                 ImGui::EndTabItem();
             }
 
+            if (lang.IsAdvanced() && ImGui::BeginTabItem(lang.Tr("tab_instructions"))) {
+                ImGui::BeginChild("InstList", ImVec2(0, 230), true);
+                ImGuiListClipper clipper;
+                clipper.Begin(static_cast<int>(func.instructions.size()));
+                while (clipper.Step()) {
+                    for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+                        const auto& inst =
+                            func.instructions[static_cast<std::size_t>(row)];
+                        std::string flags;
+                        if (inst.isCall) flags += " CALL";
+                        if (inst.isJump) flags += " JMP";
+                        if (inst.isBranch) flags += " BR";
+                        if (inst.isReturn) flags += " RET";
+                        if (inst.isMMI) flags += " MMI";
+                        if (inst.isVU) flags += " VU";
+                        if (inst.isMmio) flags += " MMIO";
+                        if (inst.hasDelaySlot) flags += " DS";
+                        ImGui::Text("0x%08x  %s%s", inst.address,
+                                    inst.disassembly.c_str(), flags.c_str());
+                    }
+                }
+                ImGui::EndChild();
+                ImGui::EndTabItem();
+            }
+
             if (ImGui::BeginTabItem(lang.Tr("tab_hex"))) {
                 if (state.hexForIndex != state.selectedFuncIndex) {
                     const std::vector<std::uint8_t> bytes = LoadFunctionBytes(state, func);

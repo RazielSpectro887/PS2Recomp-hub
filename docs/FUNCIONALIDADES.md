@@ -264,6 +264,10 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         detalhes/ajustar estratégia; recompilar é no Passo 5, projeto inteiro pelo
         config) — seleção em massa foi avaliada e descartada pelo usuário em favor da
         explicação. Teste manual: passou tudo.
+      - **Inspector avançado — A2 Instruções (06/12/2026):** aba só no Avançado com as
+        instruções decodificadas da função selecionada (endereço + disassembly + marcas
+        CALL/JMP/BR/RET/MMI/VU/MMIO/DS), virtualizada para funções grandes. Teste manual:
+        passou tudo.
       - **Validação TOML ao vivo (v0.1.4 em andamento, 06/12/2026):** enquanto edita o
         TOML cru, o Hub valida a sintaxe com o mesmo parser do `ConfigManager` — verde
         "TOML válido." ou erro em vermelho com a posição — e o botão Salvar fica
