@@ -660,6 +660,22 @@
 - **Lição/ação:** identidade própria também é paridade — o original não tinha, então
   nada foi removido; o Hub ganha o ícone sem tocar em nenhuma função do upstream.
 
+### 🟢 Barra de progresso funcional da análise (06/12/2026)
+- **Tipo:** 🟢 acerto (pedido do usuário)
+- **Contexto:** a barra do Passo 2 era uma animação senoidal que subia e descia sem
+  relação com o processo. O `ElfAnalyzer` não expõe callback de progresso, mas imprime
+  no log o início de cada fase interna — e o Hub já captura esse log em tempo real.
+- **Evidência:** `UpdateAnalysisProgress` acompanha as linhas novas do log e sobe a
+  fração por fase (parse 8% → dados 15% → patches 30% → fluxo 42% → jump tables 62%
+  → performance 70% → recursivas 76% → registradores 82% → assinaturas 89% →
+  otimização 94% → concluída 98%), com a porcentagem dentro da barra; monotônica,
+  nunca desce, e estaciona dentro de fase longa (não inventa andamento). Zero toque
+  no upstream. Build exit 0, maximizada verificada, cópia oficial por hash.
+  **Teste manual breve do usuário: aprovada** ("indica que realmente está tendo
+  progresso").
+- **Lição/ação:** progresso honesto se deriva dos sinais que o programa já emite;
+  animação decorativa que vai e volta só confunde quem está aprendendo.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

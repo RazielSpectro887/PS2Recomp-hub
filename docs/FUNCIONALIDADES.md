@@ -251,6 +251,12 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         `hub_ghidra_merged.csv` ao lado do `config.toml` (dedup por endereço, último vence)
         e aponta o config para o mesclado — falha de leitura/escrita aborta o save com erro
         explicado. Teste manual do usuário com 2 CSVs: passou tudo.
+      - **Barra de progresso funcional da análise (06/12/2026):** no Passo 2 a barra sobe
+        conforme as fases reais do analisador terminam (marcadores do log que o Hub já
+        captura: parse → dados → patches → fluxo → jump tables → performance →
+        recursivas → registradores → assinaturas → otimização → concluída), com a
+        porcentagem dentro da barra e sem nunca descer — substituiu a antiga animação
+        senoidal. Teste manual breve do usuário: aprovada.
       - **Validação TOML ao vivo (v0.1.4 em andamento, 06/12/2026):** enquanto edita o
         TOML cru, o Hub valida a sintaxe com o mesmo parser do `ConfigManager` — verde
         "TOML válido." ou erro em vermelho com a posição — e o botão Salvar fica

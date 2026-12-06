@@ -226,6 +226,8 @@ struct HubUiState {
     // Análise (F2b1): job único em thread; UI nunca chama a lib no frame.
     std::atomic<bool> busy{false};
     std::atomic<int> analysisStatus{static_cast<int>(AnalysisStatus::Idle)};
+    std::atomic<float> analysisProgress{0.0f};  // 0..0.98 enquanto Running (fases do log)
+    std::size_t analysisLogScan = 0;  // UI thread: proxima linha do log a avaliar
     std::mutex mutex;
     std::vector<std::string> logs;
     std::atomic<std::size_t> logVersion{0};
@@ -285,6 +287,11 @@ bool ApplyCsvPathsToAnalyzer(const std::shared_ptr<ps2recomp::ElfAnalyzer>& anal
 void StartAnalysis(HubUiState& state) {
     if (state.busy.exchange(true)) return;
     state.analysisStatus.store(static_cast<int>(AnalysisStatus::Running));
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        state.analysisLogScan = state.logs.size();
+    }
+    state.analysisProgress.store(0.0f);
     const std::string path = state.elf.path;
     const std::vector<std::string> csvPaths = state.csvPaths;
     state.worker = std::async(std::launch::async, [&state, path, csvPaths]() {
@@ -1079,6 +1086,49 @@ void DrawGhidraCsvControls(HubUiState& state, const char* inputId, bool showNote
     }
 }
 
+// Barra de progresso da analise: o ElfAnalyzer nao expoe callback, mas imprime
+// no log o inicio de cada fase interna. A UI acompanha as linhas novas do log e
+// sobe a fracao conforme cada fase aparece — somente para frente, sem inventar
+// andamento dentro de uma fase longa. Teto de 98% enquanto Running (o restante e
+// a publicacao do resultado, quando o status vira Done).
+void UpdateAnalysisProgress(HubUiState& state) {
+    static const struct {
+        const char* marker;
+        float frac;
+    } kPhases[] = {
+        {"Analyzing ELF file:", 0.02f},
+        {"Extracted ", 0.08f},
+        {"Analyzing data usage patterns...", 0.15f},
+        {"Identifying potential patches...", 0.30f},
+        {"Analyzing control flow of functions...", 0.42f},
+        {"Detecting jump tables...", 0.62f},
+        {"Analyzing performance-critical paths...", 0.70f},
+        {"Identifying recursive functions...", 0.76f},
+        {"Analyzing register usage patterns...", 0.82f},
+        {"Analyzing function signatures...", 0.89f},
+        {"Optimizing patches...", 0.94f},
+        {"Analysis completed", 0.98f},
+    };
+    std::vector<std::string> fresh;
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        if (state.analysisLogScan > state.logs.size()) state.analysisLogScan = state.logs.size();
+        for (std::size_t i = state.analysisLogScan; i < state.logs.size(); ++i) {
+            fresh.push_back(state.logs[i]);
+        }
+        state.analysisLogScan = state.logs.size();
+    }
+    float frac = state.analysisProgress.load();
+    for (const std::string& line : fresh) {
+        for (const auto& phase : kPhases) {
+            if (line.find(phase.marker) != std::string::npos && phase.frac > frac) {
+                frac = phase.frac;
+            }
+        }
+    }
+    state.analysisProgress.store(frac);
+}
+
 void DrawStepAnalyze(HubUiState& state) {
     auto& lang = ps2xhub::Lang();
     const int status = state.analysisStatus.load();
@@ -1104,9 +1154,12 @@ void DrawStepAnalyze(HubUiState& state) {
 
     ImGui::Spacing();
     if (status == static_cast<int>(AnalysisStatus::Running)) {
-        const float t = static_cast<float>(SDL_GetTicks()) / 1000.0f;
-        const float frac = 0.5f + 0.5f * std::sin(t * 2.0f);
-        ImGui::ProgressBar(frac, ImVec2(320, 0));
+        UpdateAnalysisProgress(state);
+        const float frac = state.analysisProgress.load();
+        char overlay[32];
+        std::snprintf(overlay, sizeof(overlay), "%d%%",
+                      static_cast<int>(frac * 100.0f + 0.5f));
+        ImGui::ProgressBar(frac, ImVec2(320, 0), overlay);
     } else if (status == static_cast<int>(AnalysisStatus::Done)) {
         std::shared_ptr<ps2recomp::ElfAnalyzer> analyzer;
         {
