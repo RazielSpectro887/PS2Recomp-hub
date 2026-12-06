@@ -138,6 +138,25 @@ enum class OverrideStatus {
     Force,
 };
 
+struct AdvSectionRow {
+    std::string name;
+    std::uint32_t address = 0;
+    std::uint32_t size = 0;
+    bool isCode = false, isData = false, isBSS = false, isReadOnly = false;
+};
+struct AdvSymbolRow {
+    std::string name;
+    std::uint32_t address = 0;
+    std::uint32_t size = 0;
+    bool isFunction = false, isImported = false, isExported = false;
+};
+struct AdvRelocRow {
+    std::uint32_t offset = 0;
+    std::uint32_t type = 0;
+    std::string symbolName;
+    std::int32_t addend = 0;
+};
+
 struct PatchRow {
     char address[32] = "";
     char value[32] = "";
@@ -178,6 +197,12 @@ struct HubUiState {
     int advMapForIndex = -1;
     std::size_t advMapForCount = 0;
     std::unordered_map<std::uint32_t, std::string> advNameByAddr;
+    // Visao avancada do ELF (B): linhas copiadas do ElfParser, cacheadas por caminho.
+    std::string advElfForPath;
+    std::uint32_t advElfEntry = 0;
+    std::vector<AdvSectionRow> advSections;
+    std::vector<AdvSymbolRow> advSymbols;
+    std::vector<AdvRelocRow> advRelocs;
 
     // Hex + preview (F4e), cacheados por seleção.
     int hexForIndex = -1;
@@ -970,6 +995,51 @@ void DrawSidebar(HubUiState& state) {
     }
 }
 
+#if defined(PS2X_HUB_LINKED_LIBS)
+// Visao avancada do ELF (B): le secoes/simbolos/relocacoes UMA vez por arquivo
+// selecionado, via ElfParser do original, e copia so valores (nada de ponteiros).
+void LoadAdvancedElfInfo(HubUiState& state) {
+    if (!state.elf.valid || state.advElfForPath == state.elf.path) return;
+    state.advElfForPath = state.elf.path;
+    state.advElfEntry = 0;
+    state.advSections.clear();
+    state.advSymbols.clear();
+    state.advRelocs.clear();
+    ps2recomp::ElfParser parser(state.elf.path);
+    if (!parser.parse()) return;
+    state.advElfEntry = parser.getEntryPoint();
+    for (const auto& sec : parser.getSections()) {
+        AdvSectionRow row;
+        row.name = sec.name;
+        row.address = sec.address;
+        row.size = sec.size;
+        row.isCode = sec.isCode;
+        row.isData = sec.isData;
+        row.isBSS = sec.isBSS;
+        row.isReadOnly = sec.isReadOnly;
+        state.advSections.push_back(std::move(row));
+    }
+    for (const auto& sym : parser.extractSymbols()) {
+        AdvSymbolRow row;
+        row.name = sym.name;
+        row.address = sym.address;
+        row.size = sym.size;
+        row.isFunction = sym.isFunction;
+        row.isImported = sym.isImported;
+        row.isExported = sym.isExported;
+        state.advSymbols.push_back(std::move(row));
+    }
+    for (const auto& rel : parser.getRelocations()) {
+        AdvRelocRow row;
+        row.offset = rel.offset;
+        row.type = rel.type;
+        row.symbolName = rel.symbolName;
+        row.addend = rel.addend;
+        state.advRelocs.push_back(std::move(row));
+    }
+}
+#endif
+
 void DrawStepPickGame(HubUiState& state) {
     auto& lang = ps2xhub::Lang();
 
@@ -1003,6 +1073,63 @@ void DrawStepPickGame(HubUiState& state) {
                                 static_cast<unsigned long long>(state.elf.size));
             ImGui::TextDisabled("%s 0x%08x", lang.Tr("pick_magic"), state.elf.magic);
             ImGui::TextDisabled("%s", state.elf.path.c_str());
+#if defined(PS2X_HUB_LINKED_LIBS)
+            LoadAdvancedElfInfo(state);
+            ImGui::Spacing();
+            ImGui::Text("%s", lang.Tr("adv_elf_title"));
+            ImGui::TextDisabled("%s 0x%08x", lang.Tr("adv_elf_entry"), state.advElfEntry);
+            ImGui::Text(lang.Tr("adv_sections_title"), state.advSections.size());
+            ImGui::BeginChild("AdvSections", ImVec2(0, 110), true);
+            if (state.advSections.empty()) ImGui::TextDisabled("%s", lang.Tr("adv_none"));
+            for (const auto& row : state.advSections) {
+                std::string flags;
+                if (row.isCode) flags += " CODE";
+                if (row.isData) flags += " DATA";
+                if (row.isBSS) flags += " BSS";
+                if (row.isReadOnly) flags += " RO";
+                ImGui::Text("  %s 0x%08x %u%s", row.name.c_str(), row.address, row.size,
+                            flags.empty() ? " -" : flags.c_str());
+            }
+            ImGui::EndChild();
+            ImGui::Text(lang.Tr("adv_symbols_title"), state.advSymbols.size());
+            ImGui::BeginChild("AdvSymbols", ImVec2(0, 130), true);
+            if (state.advSymbols.empty()) ImGui::TextDisabled("%s", lang.Tr("adv_none"));
+            {
+                ImGuiListClipper clipper;
+                clipper.Begin(static_cast<int>(state.advSymbols.size()));
+                while (clipper.Step()) {
+                    for (int rowIdx = clipper.DisplayStart; rowIdx < clipper.DisplayEnd;
+                         ++rowIdx) {
+                        const auto& row =
+                            state.advSymbols[static_cast<std::size_t>(rowIdx)];
+                        std::string flags;
+                        if (row.isFunction) flags += " FUNC";
+                        if (row.isImported) flags += " IMPORT";
+                        if (row.isExported) flags += " EXPORT";
+                        ImGui::Text("  %s 0x%08x %u%s", row.name.c_str(), row.address,
+                                    row.size, flags.c_str());
+                    }
+                }
+            }
+            ImGui::EndChild();
+            ImGui::Text(lang.Tr("adv_relocs_title"), state.advRelocs.size());
+            ImGui::BeginChild("AdvRelocs", ImVec2(0, 130), true);
+            if (state.advRelocs.empty()) ImGui::TextDisabled("%s", lang.Tr("adv_none"));
+            {
+                ImGuiListClipper clipper;
+                clipper.Begin(static_cast<int>(state.advRelocs.size()));
+                while (clipper.Step()) {
+                    for (int rowIdx = clipper.DisplayStart; rowIdx < clipper.DisplayEnd;
+                         ++rowIdx) {
+                        const auto& row =
+                            state.advRelocs[static_cast<std::size_t>(rowIdx)];
+                        ImGui::Text("  %s", lang.Tr("adv_reloc_line"), row.offset, row.type,
+                                    row.symbolName.c_str(), row.addend);
+                    }
+                }
+            }
+            ImGui::EndChild();
+#endif
         }
     } else {
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("pick_invalid"));
@@ -1017,7 +1144,7 @@ void DrawStepPickGame(HubUiState& state) {
             ps2recomp::PS2Recompiler::ClampFilenameLength("funcao_muito_longa_para_teste", ".cpp", 12);
         const bool reliable =
             ps2recomp::ElfAnalyzer::isReliableSymbolNameForHeuristics("sceCdRead");
-        ImGui::TextDisabled("%s", lang.Tr("linked_libs"), clamped.c_str(), reliable ? 1 : 0);
+        ImGui::TextDisabled(lang.Tr("linked_libs"), clamped.c_str(), reliable ? 1 : 0);
     }
 #endif
 

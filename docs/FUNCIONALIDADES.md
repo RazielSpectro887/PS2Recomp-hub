@@ -268,6 +268,10 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         instruções decodificadas da função selecionada (endereço + disassembly + marcas
         CALL/JMP/BR/RET/MMI/VU/MMIO/DS), virtualizada para funções grandes. Teste manual:
         passou tudo.
+      - **Visão avançada do ELF — B (06/12/2026):** só no Avançado, o Passo 1 mostra entry
+        point, seções (nome/endereço/tamanho/marcas), símbolos e relocações lidos via
+        `ElfParser` (cache por arquivo; listas virtualizadas). Correção pós-print do
+        usuário: contagens dos títulos e linha "libs ligadas" com formato refeitos.
       - **Validação TOML ao vivo (v0.1.4 em andamento, 06/12/2026):** enquanto edita o
         TOML cru, o Hub valida a sintaxe com o mesmo parser do `ConfigManager` — verde
         "TOML válido." ou erro em vermelho com a posição — e o botão Salvar fica

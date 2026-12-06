@@ -720,6 +720,20 @@
   (signaler repetir até obter sucesso, ex. laço com teto) fica como **medida própria
   futura** — mexe só no `ps2xTest`, nunca mascara o runtime — se o usuário aprovar.
 
+### 🟢 Visão avançada do ELF (B) + correção das contagens (06/12/2026)
+- **Tipo:** 🟢 acerto (segunda parte do "Avançado de verdade")
+- **Evidência:** no Avançado, o Passo 1 lista **entry point, seções, símbolos e
+  relocações** via `ElfParser` do original, cacheados por arquivo selecionado
+  (valores copiados, sem ponteiros pendurados). O print do usuário confirmou entry
+  point + seções; os títulos saíram com `(%zu)` literal (formato errado:
+  `Text("%s", chave-com-%zu, n)`) e a linha "libs ligadas" idem — corrigido para o
+  formato ser a própria chave, com estados vazios "(nenhuma)"; build exit 0 e
+  oficial por hash (no print seguinte, `clamp=funcao_m.cpp | simbolo=1` correto).
+  Símbolos/relocações = 0 neste `SLUS_212.77` stripped é o esperado.
+- **Fila:** o usuário priorizou a **v0.1.5 (Build & Run)**; o destaque visual do
+  TOML (resto da v0.1.4) e o resumo do config (parte C) ficam na fila interna —
+  sem Release público até a v0.1.9, como manda a política espaçada.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
