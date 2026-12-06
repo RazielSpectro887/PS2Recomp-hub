@@ -21,7 +21,7 @@
 
 | Versão | Marco (função do original) | Pronto quando |
 |---|---|---|
-| **v0.1.4** | **Editor TOML com destaque**: editor do Passo 4 Avançado destacado + validação de parse antes de salvar (reusa o componente do Studio, com versão pinada) | Abrir/salvar config existente sem perder campos; erro de sintaxe destacado na tela |
+| **v0.1.4** | **Editor TOML com destaque**: validação de parse antes/depois de salvar + destaque visual de sintaxe no Passo 4 Avançado (o Studio não tem componente de editor reutilizável — widget próprio do Hub sobre o parser toml11 que o original já usa) | Validação ao vivo com bloqueio do salvamento inválido ✓ (testado); falta o destaque visual de sintaxe |
 | **v0.1.5** | **Build & Run do jogo gerado**: botão que configura/compila o projeto gerado via subprocesso e abre o runner com o ELF — sem embutir o runtime no Hub | Do config salvo até a janela do jogo, com log e erro traduzido se a compilação falhar |
 | **v0.1.6** | **Upgrade da base upstream**: rebase da branch `hub` para a tag/main nova do ran-j (inventário refeito antes, regressão completa depois) | Build + `ps2x_tests` verdes na base nova; Hub recompilado e retestado ponta a ponta |
 | **v0.1.7** | **CI do fork**: GitHub Actions compilando o Hub (e o pacote) a cada push na branch `hub` | Run verde no fork; falha de build aparece antes do merge manual |

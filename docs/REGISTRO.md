@@ -631,6 +631,35 @@
   `build-dist` e as notas em `docs/RELEASES/` voltam só na v0.1.9 — salvo decisão expressa
   em contrário do usuário.
 
+### 🟢 Validação de sintaxe do editor TOML ao vivo (v0.1.4, medida 1) (06/12/2026)
+- **Tipo:** 🟢 acerto
+- **Contexto:** `SaveTomlRaw` gravava o texto cru sem nenhuma checagem — um erro de
+  sintaxe só aparecia depois, na recompilação. O Studio não tem componente de editor
+  reutilizável (nada de TextEditor/`InputTextMultiline` na árvore dele), então a
+  validação usa a API que já existe: o mesmo parser toml11 do `ConfigManager`
+  (exposto `PUBLIC` pela `ps2_recomp_lib`, sem tocar no upstream nem no CMake).
+- **Evidência:** `ValidateTomlBuffer` roda a cada edição e na abertura do editor;
+  erro de sintaxe em vermelho logo abaixo do editor (primeira linha do erro do
+  parser, com a posição) e botão **Salvar texto** desabilitado com dica ao passar
+  o mouse; o salvamento em si revalida antes do backup/escrita e aborta se inválido.
+  Build exit 0 e **teste manual do usuário passou tudo** (válido em verde → quebrar
+  a sintaxe → erro + bloqueio → corrigir → salvar). Chaves novas nas 6 línguas.
+- **Lição/ação:** validar na camada de apresentação com o parser que o original já
+  usa — erro explicado na hora, arquivo nunca gravado inválido. O **destaque visual**
+  de sintaxe é a medida 2 da v0.1.4.
+
+### 🟢 Ícone próprio do Hub no executável e na barra de tarefas (06/12/2026)
+- **Tipo:** 🟢 acerto (decisão do usuário: o original não tem ícone, o Hub terá o seu)
+- **Evidência:** arte 100% original gerada em código (`scripts/gerar-icone.py`,
+  Pillow — controle ciano sobre azul-petróleo, legível em 16px) em
+  `assets/ps2xhub.ico` (8 tamanhos); preview aprovado pelo usuário. Integração:
+  recurso `ps2xHub.rc` + `target_sources` WIN32 no CMake e `WM_SETICON` na janela
+  SDL. Build exit 0; botão da barra de tarefas com o ícone conferido por captura
+  no integrado **e** no oficial (hash idêntico após a cópia); maximizado/fechamento
+  limpo verificados.
+- **Lição/ação:** identidade própria também é paridade — o original não tinha, então
+  nada foi removido; o Hub ganha o ícone sem tocar em nenhuma função do upstream.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

@@ -12,6 +12,7 @@
 
 #include <SDL.h>
 #include <SDL_opengl.h>
+#include <SDL_syswm.h>
 
 #include <algorithm>
 #include <atomic>
@@ -34,6 +35,7 @@
 #include "ps2recomp/elf_analyzer.h"
 #include "ps2recomp/elf_parser.h"
 #include "ps2recomp/ps2_recompiler.h"
+#include <toml.hpp>
 #endif
 
 #if defined(PS2X_HUB_HAS_TESTS)
@@ -210,6 +212,7 @@ struct HubUiState {
     std::vector<char> tomlBuf;
     bool tomlLoaded = false;
     bool tomlDirty = false;
+    std::string tomlError;  // v0.1.4: vazia = sintaxe válida (validado a cada edição)
 
     // Recompilação (F3b)
     std::atomic<int> recompStatus{static_cast<int>(AnalysisStatus::Idle)};
@@ -625,6 +628,25 @@ bool SaveConfigTables(HubUiState& state) {
 }
 #endif
 
+#if defined(PS2X_HUB_LINKED_LIBS)
+// Validação de sintaxe do editor TOML (v0.1.4): mesmo parser do ConfigManager
+// (toml11, exposto PUBLIC pela ps2_recomp_lib). tomlError vazia = válido; o
+// detalhe guarda só a primeira linha do erro do parser (posição do problema).
+void ValidateTomlBuffer(HubUiState& state) {
+    state.tomlError.clear();
+    if (state.tomlBuf.empty()) return;
+    try {
+        std::istringstream input(state.tomlBuf.data());
+        toml::parse(input);
+    } catch (const std::exception& e) {
+        std::string message = e.what();
+        const std::size_t newline = message.find('\n');
+        if (newline != std::string::npos) message.erase(newline);
+        state.tomlError = message;
+    }
+}
+#endif
+
 bool LoadTomlEditor(HubUiState& state) {
     std::ifstream file(state.configPath, std::ios::binary);
     if (!file) return false;
@@ -633,10 +655,21 @@ bool LoadTomlEditor(HubUiState& state) {
     state.tomlBuf.push_back('\0');
     state.tomlLoaded = true;
     state.tomlDirty = false;
+#if defined(PS2X_HUB_LINKED_LIBS)
+    ValidateTomlBuffer(state);
+#endif
     return true;
 }
 
 bool SaveTomlRaw(HubUiState& state) {
+#if defined(PS2X_HUB_LINKED_LIBS)
+    // Nunca grava sintaxe inválida: valida antes de backup/escrita e explica o erro.
+    ValidateTomlBuffer(state);
+    if (!state.tomlError.empty()) {
+        state.configError = state.tomlError;
+        return false;
+    }
+#endif
     BackupConfigFile(state.configPath);
     std::ofstream file(state.configPath, std::ios::binary | std::ios::trunc);
     if (!file) return false;
@@ -1663,8 +1696,16 @@ void DrawStepAdjust(HubUiState& state) {
                 LoadTomlEditor(state);
             }
             ImGui::SameLine();
+            const bool tomlCanSave = state.tomlError.empty();
+            if (!tomlCanSave) ImGui::BeginDisabled();
             if (ImGui::Button(lang.Tr("save_raw"))) {
                 if (SaveTomlRaw(state)) LoadConfigTables(state);
+            }
+            if (!tomlCanSave) {
+                ImGui::EndDisabled();
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) {
+                    ImGui::SetTooltip("%s", lang.Tr("toml_save_blocked"));
+                }
             }
             ImGui::SameLine();
             if (ImGui::Button(lang.Tr("copy_all"))) {
@@ -1678,6 +1719,15 @@ void DrawStepAdjust(HubUiState& state) {
             if (edited) {
                 state.tomlDirty = true;
                 state.configSaved = false;
+                ValidateTomlBuffer(state);
+            }
+            if (state.tomlError.empty()) {
+                ImGui::TextColored(ImVec4(0.45f, 0.85f, 0.50f, 1.0f), "%s",
+                                   lang.Tr("toml_valid"));
+            } else {
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.40f, 1.0f));
+                ImGui::TextWrapped("%s", lang.Tr("toml_invalid"), state.tomlError.c_str());
+                ImGui::PopStyleColor();
             }
         }
     }
@@ -2233,6 +2283,23 @@ int main(int argc, char** argv) {
         // Nunca menor que isto: o layout respira em qualquer monitor.
         SDL_SetWindowMinimumSize(window, 960, 600);
     }
+#if defined(_WIN32)
+    if (window) {
+        // Icone proprio na janela/barra de tarefas (recurso 1 de ps2xHub.rc).
+        SDL_SysWMinfo wmInfo{};
+        SDL_VERSION(&wmInfo.version);
+        if (SDL_GetWindowWMInfo(window, &wmInfo)) {
+            HICON hubIcon = static_cast<HICON>(
+                LoadImageW(nullptr, MAKEINTRESOURCEW(1), IMAGE_ICON, 0, 0, LR_SHARED));
+            if (hubIcon) {
+                SendMessageW(wmInfo.info.win.window, WM_SETICON, ICON_SMALL,
+                             reinterpret_cast<LPARAM>(hubIcon));
+                SendMessageW(wmInfo.info.win.window, WM_SETICON, ICON_BIG,
+                             reinterpret_cast<LPARAM>(hubIcon));
+            }
+        }
+    }
+#endif
     if (!window) {
         std::fprintf(stderr, "SDL_CreateWindow falhou: %s\n", SDL_GetError());
         SDL_Quit();

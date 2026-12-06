@@ -1,0 +1,3 @@
+// Icone do PS2Recomp Hub (assets/ps2xhub.ico, gerado por scripts/gerar-icone.py).
+// O executavel original nao tinha icone; este e o icone proprio do Hub.
+1 ICON "..\\assets\\ps2xhub.ico"

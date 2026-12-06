@@ -251,6 +251,15 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         `hub_ghidra_merged.csv` ao lado do `config.toml` (dedup por endereço, último vence)
         e aponta o config para o mesclado — falha de leitura/escrita aborta o save com erro
         explicado. Teste manual do usuário com 2 CSVs: passou tudo.
+      - **Validação TOML ao vivo (v0.1.4 em andamento, 06/12/2026):** enquanto edita o
+        TOML cru, o Hub valida a sintaxe com o mesmo parser do `ConfigManager` — verde
+        "TOML válido." ou erro em vermelho com a posição — e o botão Salvar fica
+        desabilitado enquanto houver erro (o salvamento também revalida antes de gravar).
+        O destaque visual de sintaxe é a medida 2 da v0.1.4. Teste manual: passou tudo.
+      - **Ícone próprio (06/12/2026):** o executável e a janela do Hub ganharam ícone
+        original (controle ciano sobre azul-petróleo, `assets/ps2xhub.ico` gerado por
+        `scripts/gerar-icone.py`), embutido via recurso Win32 e aplicado com
+        `WM_SETICON` — aparece no arquivo executável e na barra de tarefas do Windows.
       - **Tutorial do Avançado (05/12/2026):** primeira ativação do modo Avançado abre janela
         de boas-vindas dispensável (persistida como `advancedTour=1`); tooltips explicativos na
         estratégia da função, nos patches avançados e no botão de diagnóstico; menu Ajuda →

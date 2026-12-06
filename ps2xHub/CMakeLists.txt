@@ -76,6 +76,8 @@ endif()
 
 if(WIN32)
     target_link_libraries(ps2xHub PRIVATE SDL2::SDL2main comdlg32 shell32)
+    # Icone proprio embutido no executavel (recurso Win32; ver ps2xHub.rc).
+    target_sources(ps2xHub PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/ps2xHub.rc")
     # Copia a DLL do SDL para a pasta do executável ao final do build.
     add_custom_command(TARGET ps2xHub POST_BUILD
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
