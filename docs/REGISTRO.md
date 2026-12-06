@@ -614,6 +614,12 @@
 - **Lição/ação:** o marco v0.1.3 fecha o CSV completo — lista no Passo 2 e nas
   Configurações, mescla explícita no config — sem tocar em nenhuma função do upstream.
 
+### 🟢 Release v0.1.3 publicado pelo usuário (06/12/2026)
+- **Tipo:** 🟢 confirmação
+- **Evidência:** usuário enviou a atualização (asset `PS2RecompHub-v0.1.3-win64.zip` no
+  Release do fork, notas de `docs/RELEASES/v0.1.3.md` no modelo padrão). Marco v0.1.3
+  encerrado; próximo da escada: v0.1.4 (editor TOML com destaque + validação).
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

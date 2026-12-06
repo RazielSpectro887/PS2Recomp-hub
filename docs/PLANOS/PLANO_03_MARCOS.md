@@ -15,7 +15,7 @@
 | **v0.1.0** | Fluxo completo: escolher ELF → analisar → funções/estratégias → ajustes/salvar → recompilar; CSV no config; diagnósticos (13 suítes); Settings/idiomas; Hex + preview; pacote estático no Release público. |
 | **v0.1.1** | Polish de paridade: salvar log em arquivo (`hub_log.txt`), jump tables detalhadas, seleção de fonte Font_1/Font_2 + arte oficial no README; pacote estático publicado. |
 | **v0.1.2** | **Editar jump tables** (endereço/registrador/entradas via `ConfigManager`) + backup automático do `config.toml`; idiomas pt-PT/es/zh-CN/ja com detecção do SO e etiquetas nativas; CSV também no Passo 2; pacote estático publicado como Latest. |
-| **v0.1.3** | **CSV do Ghidra completo**: lista de múltiplos CSVs no Passo 2 e nas Configurações (mesmo widget/estado, status por arquivo), aplicação em ordem na análise e regra explícita do `ghidra_output` (1 arquivo = caminho direto; 2+ = `hub_ghidra_merged.csv` ao lado do config); pacote estático gerado e verificado. |
+| **v0.1.3** | **CSV do Ghidra completo**: lista de múltiplos CSVs no Passo 2 e nas Configurações (mesmo widget/estado, status por arquivo), aplicação em ordem na análise e regra explícita do `ghidra_output` (1 arquivo = caminho direto; 2+ = `hub_ghidra_merged.csv` ao lado do config); pacote estático publicado. |
 
 ## Próximos marcos (ordem proposta — usuário ajusta a prioridade)
 
