@@ -272,6 +272,13 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         point, seções (nome/endereço/tamanho/marcas), símbolos e relocações lidos via
         `ElfParser` (cache por arquivo; listas virtualizadas). Correção pós-print do
         usuário: contagens dos títulos e linha "libs ligadas" com formato refeitos.
+      - **Build & Run — preparo (v0.1.5 M1, 06/12/2026):** botão no Passo 5 que localiza a
+        árvore `ps2xRuntime` a partir do executável e copia os arquivos gerados para
+        `src/runner/` + `include/` (onde o `ps2EntryRunner` os espera), com erro
+        explicado se a árvore ou os gerados não existirem. Compilar/executar são as
+        medidas 2 e 3. A barra do Passo 5 é só por fases do log (contagem por função
+        descartada pelo usuário: durações variam e a janela de log gira em jogos
+        grandes). Teste manual combinado: passou.
       - **Validação TOML ao vivo (v0.1.4 em andamento, 06/12/2026):** enquanto edita o
         TOML cru, o Hub valida a sintaxe com o mesmo parser do `ConfigManager` — verde
         "TOML válido." ou erro em vermelho com a posição — e o botão Salvar fica

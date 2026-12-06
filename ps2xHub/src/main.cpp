@@ -248,6 +248,17 @@ struct HubUiState {
     // Recompilação (F3b)
     std::atomic<int> recompStatus{static_cast<int>(AnalysisStatus::Idle)};
     std::atomic<std::size_t> recompFileCount{0};
+    std::atomic<float> recompProgress{0.0f};  // 0..0.98 enquanto recompila (fases do log)
+    std::size_t recompLogScan = 0;  // UI thread: proxima linha do log a avaliar
+
+    // Build & Run (v0.1.5): preparo copia os gerados p/ a arvore do runtime.
+    std::atomic<int> prepStatus{static_cast<int>(AnalysisStatus::Idle)};
+    std::atomic<bool> runPrepared{false};
+    std::atomic<std::size_t> runPrepCppCount{0};
+    std::atomic<std::size_t> runPrepHeaderCount{0};
+    std::string runSourceRoot;
+    const char* runPrepareErrorKey = "";
+    std::string runPrepareErrorDetail;
 
     // Diagnostics (F4b)
     std::atomic<int> diagStatus{static_cast<int>(AnalysisStatus::Idle)};
@@ -757,10 +768,162 @@ bool SaveTomlRaw(HubUiState& state) {
     return true;
 }
 
+// Build & Run (v0.1.5, medida 1): localiza a arvore de codigo do PS2Recomp a
+// partir da pasta do executavel (o runtime mora em ps2xRuntime/ na raiz dela) e
+// copia os arquivos gerados para onde o ps2EntryRunner os espera — fluxo que o
+// proprio upstream documenta no .gitignore: .cpp em src/runner/, cabecalhos em
+// include/. Nenhuma compilacao aqui ainda; erro vira texto explicado na tela.
+std::string FindRuntimeSourceRoot(const std::string& startPath) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::path dir(startPath);
+    if (fs::is_regular_file(dir, ec)) dir = dir.parent_path();
+    for (int level = 0; level < 8 && !dir.empty(); ++level) {
+        const fs::path runtimeDir = dir / "ps2xRuntime";
+        if (fs::exists(runtimeDir / "CMakeLists.txt", ec) &&
+            (fs::exists(runtimeDir / "src" / "main.cpp", ec) ||
+             fs::exists(runtimeDir / "src" / "runner" / "main.cpp", ec))) {
+            return dir.string();
+        }
+        const fs::path parent = dir.parent_path();
+        if (parent == dir) break;
+        dir = parent;
+    }
+    return "";
+}
+
+void StartPrepareRun(HubUiState& state) {
+    if (state.busy.exchange(true)) return;
+    state.prepStatus.store(static_cast<int>(AnalysisStatus::Running));
+    state.runPrepared.store(false);
+    state.runPrepareErrorKey = "";
+    state.runPrepareErrorDetail.clear();
+    const std::string outputSnap = state.outputBuffer;
+    const std::string exeDirSnap = state.exeDir;
+    const std::string configSnap = state.configPath;
+    state.worker = std::async(std::launch::async, [&state, outputSnap, exeDirSnap, configSnap]() {
+        auto failWith = [&](const char* key, const std::string& detail) {
+            {
+                std::lock_guard<std::mutex> lock(state.mutex);
+                state.logs.push_back(std::string("[Hub] Build&Run prep falhou: ") + detail);
+                state.logVersion.fetch_add(1);
+            }
+            state.runPrepareErrorKey = key;
+            state.runPrepareErrorDetail = detail;
+            state.prepStatus.store(static_cast<int>(AnalysisStatus::Failed));
+        };
+        try {
+            namespace fs = std::filesystem;
+            std::error_code ec;
+            const std::string startPath = !exeDirSnap.empty()
+                                              ? exeDirSnap
+                                              : fs::path(configSnap).parent_path().string();
+            const std::string root = FindRuntimeSourceRoot(startPath);
+            if (root.empty()) {
+                failWith("prepare_no_root", startPath);
+                state.busy.store(false);
+                return;
+            }
+            fs::path genDir(outputSnap);
+            if (genDir.is_relative()) {
+                genDir = fs::path(startPath) / genDir;
+            }
+            genDir = genDir.lexically_normal();
+            const fs::path registerSrc = genDir / "register_functions.cpp";
+            const fs::path funcHeaderSrc = genDir / "ps2_recompiled_functions.h";
+            if (!fs::exists(registerSrc, ec) || !fs::exists(funcHeaderSrc, ec)) {
+                failWith("prepare_no_gen", genDir.string());
+                state.busy.store(false);
+                return;
+            }
+            std::vector<fs::path> cppFiles;
+            for (const auto& entry : fs::directory_iterator(genDir, ec)) {
+                if (entry.is_regular_file(ec) && entry.path().extension() == ".cpp") {
+                    cppFiles.push_back(entry.path());
+                }
+            }
+            std::vector<fs::path> headerFiles;
+            for (const char* name : {"ps2_recompiled_functions.h", "ps2_recompiled_stubs.h"}) {
+                const fs::path candidate = genDir / name;
+                if (fs::exists(candidate, ec)) headerFiles.push_back(candidate);
+            }
+            const fs::path destRunner = fs::path(root) / "ps2xRuntime" / "src" / "runner";
+            const fs::path destInclude = fs::path(root) / "ps2xRuntime" / "include";
+            fs::create_directories(destRunner, ec);
+            fs::create_directories(destInclude, ec);
+            if (ec) {
+                failWith("prepare_failed", ec.message());
+                state.busy.store(false);
+                return;
+            }
+            // Limpa gerados anteriores (modo combinado ou por funcao) p/ nao misturar
+            // builds; main.cpp do runner, se existir, e preservado.
+            for (const auto& entry : fs::directory_iterator(destRunner, ec)) {
+                if (!entry.is_regular_file(ec) || entry.path().extension() != ".cpp") continue;
+                const std::string name = entry.path().filename().string();
+                if (name == "main.cpp") continue;
+                if (name == "ps2_recompiled_functions.cpp" || name == "register_functions.cpp" ||
+                    name.find("_0x") != std::string::npos) {
+                    fs::remove(entry.path(), ec);
+                }
+            }
+            std::size_t copiedCpp = 0;
+            for (const fs::path& src : cppFiles) {
+                fs::copy_file(src, destRunner / src.filename(),
+                              fs::copy_options::overwrite_existing, ec);
+                if (ec) {
+                    failWith("prepare_failed", src.string() + ": " + ec.message());
+                    state.busy.store(false);
+                    return;
+                }
+                ++copiedCpp;
+            }
+            std::size_t copiedHeaders = 0;
+            for (const fs::path& src : headerFiles) {
+                fs::copy_file(src, destInclude / src.filename(),
+                              fs::copy_options::overwrite_existing, ec);
+                if (ec) {
+                    failWith("prepare_failed", src.string() + ": " + ec.message());
+                    state.busy.store(false);
+                    return;
+                }
+                ++copiedHeaders;
+            }
+            {
+                std::lock_guard<std::mutex> lock(state.mutex);
+                char buf[512];
+                std::snprintf(buf, sizeof(buf),
+                              "[Hub] Build&Run prep: %zu .cpp + %zu cabecalhos -> %s",
+                              copiedCpp, copiedHeaders,
+                              (fs::path(root) / "ps2xRuntime").string().c_str());
+                state.logs.push_back(buf);
+                state.logVersion.fetch_add(1);
+            }
+            state.runPrepCppCount.store(copiedCpp);
+            state.runPrepHeaderCount.store(copiedHeaders);
+            state.runSourceRoot = root;
+            state.runPrepared.store(true);
+            state.prepStatus.store(static_cast<int>(AnalysisStatus::Done));
+        } catch (const std::exception& e) {
+            failWith("prepare_failed", e.what());
+        } catch (...) {
+            failWith("prepare_failed", "unknown error");
+        }
+        state.busy.store(false);
+    });
+}
+
 void StartRecompilation(HubUiState& state) {
     if (state.busy.exchange(true)) return;
     state.recompStatus.store(static_cast<int>(AnalysisStatus::Running));
     state.recompFileCount.store(0);
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        state.recompLogScan = state.logs.size();
+    }
+    state.recompProgress.store(0.0f);
+    state.prepStatus.store(static_cast<int>(AnalysisStatus::Idle));
+    state.runPrepared.store(false);
     const std::string configPath = state.configPath;
     const std::string outputPath = state.outputBuffer;
     state.worker = std::async(std::launch::async, [&state, configPath, outputPath]() {
@@ -1442,6 +1605,45 @@ void DrawLogs(HubUiState& state, float height) {
     ImGui::EndChild();
 }
 
+// Barra de progresso da recompilacao: SOMENTE fases, pelos marcadores que o
+// proprio PS2Recompiler imprime no log (decisao do usuario: contar funcoes uma
+// a uma seria fragil — a duracao varia muito por funcao e a janela de log de
+// 10 mil linhas gira em jogos grandes, perdendo contagens no meio do caminho).
+void UpdateRecompProgress(HubUiState& state) {
+    std::vector<std::string> fresh;
+    {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        if (state.recompLogScan > state.logs.size()) state.recompLogScan = state.logs.size();
+        for (std::size_t i = state.recompLogScan; i < state.logs.size(); ++i) {
+            fresh.push_back(state.logs[i]);
+        }
+        state.recompLogScan = state.logs.size();
+    }
+    float frac = state.recompProgress.load();
+    auto raiseTo = [&](float value) {
+        if (value > frac) frac = value;
+    };
+    for (const std::string& line : fresh) {
+        if (line.find("Parsing toml file:") != std::string::npos) raiseTo(0.02f);
+        if (line.find("Extracted ") != std::string::npos) raiseTo(0.05f);
+        if (line.find("Recompiling ") != std::string::npos) raiseTo(0.10f);
+        if (line.find("Recompilation completed successfully.") != std::string::npos) {
+            raiseTo(0.70f);
+        }
+        if (line.find("Generated function header file:") != std::string::npos) {
+            raiseTo(0.75f);
+        }
+        if (line.find("Wrote ") != std::string::npos) raiseTo(0.88f);
+        if (line.find("Generated function registration file:") != std::string::npos) {
+            raiseTo(0.93f);
+        }
+        if (line.find("Generated generating header file:") != std::string::npos) {
+            raiseTo(0.97f);
+        }
+    }
+    state.recompProgress.store(frac);
+}
+
 void DrawStepRecompile(HubUiState& state) {
     auto& lang = ps2xhub::Lang();
     const int recompStatus = state.recompStatus.load();
@@ -1458,9 +1660,12 @@ void DrawStepRecompile(HubUiState& state) {
         ImGui::BeginDisabled();
         ImGui::Button(lang.Tr("recompile_running"), ImVec2(280, 40));
         ImGui::EndDisabled();
-        const float t = static_cast<float>(SDL_GetTicks()) / 1000.0f;
-        const float frac = 0.5f + 0.5f * std::sin(t * 2.0f);
-        ImGui::ProgressBar(frac, ImVec2(320, 0));
+        UpdateRecompProgress(state);
+        const float frac = state.recompProgress.load();
+        char overlay[32];
+        std::snprintf(overlay, sizeof(overlay), "%d%%",
+                      static_cast<int>(frac * 100.0f + 0.5f));
+        ImGui::ProgressBar(frac, ImVec2(320, 0), overlay);
     } else {
         if (ImGui::Button(lang.Tr("recompile_now"), ImVec2(280, 40))) {
             StartRecompilation(state);
@@ -1477,6 +1682,31 @@ void DrawStepRecompile(HubUiState& state) {
             ShellExecuteA(nullptr, "open", state.outputBuffer, nullptr, nullptr, SW_SHOWNORMAL);
         }
 #endif
+        ImGui::Spacing();
+        {
+            const int prep = state.prepStatus.load();
+            if (prep == static_cast<int>(AnalysisStatus::Running)) {
+                ImGui::BeginDisabled();
+                ImGui::Button(lang.Tr("prepare_running"), ImVec2(280, 40));
+                ImGui::EndDisabled();
+                const float t = static_cast<float>(SDL_GetTicks()) / 1000.0f;
+                ImGui::ProgressBar(0.5f + 0.5f * std::sin(t * 2.0f), ImVec2(320, 0));
+            } else if (ImGui::Button(lang.Tr("prepare_run_btn"), ImVec2(280, 40))) {
+                StartPrepareRun(state);
+            }
+            if (prep == static_cast<int>(AnalysisStatus::Done) && state.runPrepared.load()) {
+                ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f),
+                                   lang.Tr("prepare_done"), state.runPrepCppCount.load(),
+                                   state.runPrepHeaderCount.load(),
+                                   state.runSourceRoot.c_str());
+            } else if (prep == static_cast<int>(AnalysisStatus::Failed) &&
+                       state.runPrepareErrorKey[0] != '\0') {
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.40f, 1.0f));
+                ImGui::TextWrapped(lang.Tr(state.runPrepareErrorKey),
+                                   state.runPrepareErrorDetail.c_str());
+                ImGui::PopStyleColor();
+            }
+        }
     } else if (recompStatus == static_cast<int>(AnalysisStatus::Failed)) {
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("recompile_failed"));
     }

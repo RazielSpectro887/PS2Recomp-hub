@@ -752,6 +752,24 @@
   acentuada; conferência independente com `tomllib` (Python): `config.toml` parseia
   OK como UTF-8, com input/output corretos.
 
+### 🟢 Barra do Passo 5 por fases + Build & Run M1: preparar o jogo (06/12/2026)
+- **Tipo:** 🟢 acerto (decisão do usuário sobre a granularidade da barra)
+- **Contexto:** a barra da recompilação ainda era a animação senoidal. Contar linhas
+  `processing function:` foi avaliado e **descartado pelo usuário**: a duração varia
+  muito por função e a janela de log do Hub (10 mil linhas, apaga as 5 mil primeiras)
+  gira em jogos grandes, o que perderia contagens no meio do caminho.
+- **Evidência:** barra do Passo 5 só por fases do log do recompilador (parse 2% →
+  extraído 5% → recompilando 10% → concluída 70% → cabeçalho 75% → arquivos escritos
+  88% → registro 93% → stubs 97%), com porcentagem na barra. E a **M1 da v0.1.5**:
+  botão "Preparar jogo para compilar" localiza a árvore (`ps2xRuntime`) a partir do
+  executável e copia os gerados para `src/runner/` + `include/` (fluxo do próprio
+  upstream), com erro explicado quando falta a árvore ou os gerados. Build exit 0,
+  maximizada verificada, oficial por hash. **Teste manual do usuário (recompilar +
+  preparar): passou.**
+- **Lição/ação:** progresso honesto tem o sinal que o programa realmente emite —
+  fases estáveis sim, contagem frágil não. Faltam M2 (compilar o runner) e M3
+  (executar com o ELF) na v0.1.5.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)
