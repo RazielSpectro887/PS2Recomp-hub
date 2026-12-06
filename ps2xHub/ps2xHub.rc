@@ -1,3 +1,7 @@
 // Icone do PS2Recomp Hub (assets/ps2xhub.ico, gerado por scripts/gerar-icone.py).
 // O executavel original nao tinha icone; este e o icone proprio do Hub.
 1 ICON "..\\assets\\ps2xhub.ico"
+
+// Manifest: paginas de codigo UTF-8 (caminhos com acento em UTF-8 de ponta a ponta,
+// inclusive nas libs ligadas, que usam APIs estreitas), DPI por monitor e caminho longo.
+1 RT_MANIFEST "..\\assets\\ps2xhub.manifest"

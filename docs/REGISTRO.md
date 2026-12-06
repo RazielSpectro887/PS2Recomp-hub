@@ -734,6 +734,24 @@
   TOML (resto da v0.1.4) e o resumo do config (parte C) ficam na fila interna —
   sem Release público até a v0.1.9, como manda a política espaçada.
 
+### 🔴→🟢 Falha ao salvar com pasta acentuada: caminho CP1252 em TOML UTF-8 (06/12/2026)
+- **Tipo:** 🔴 bug encontrado no teste → 🟢 corrigido e verificado
+- **Sintoma:** no Passo 4, "Falha ao salvar a configuração" com pasta de saída
+  `Downloads\kit Para a tradução de jogos` (print do usuário).
+- **Causa raiz:** os seletores Win32 antigos (`OPENFILENAMEA`/`SHBrowseForFolderA`)
+  devolviam o caminho em CP1252 (bytes `0xE7 0xE3`); o `ConfigManager` grava as
+  strings cruas no TOML, que é UTF-8 por definição → arquivo inválido que o próprio
+  `loadConfig` rejeita no salvamento seguinte (o primeiro "gravava", o segundo
+  falhava ao reler — parecia intermitente).
+- **Correção (só Hub):** seletores wide com conversão para UTF-8; manifest
+  `activeCodePage=UTF-8` no executável (as libs ligadas passam a interpretar os
+  caminhos estreitos como UTF-8 no mesmo processo); e `HealConfigEncoding` no
+  salvamento — config já gravado em CP1252 é convertido preservando o conteúdo
+  antes de reler (arquivo já válido não é tocado).
+- **Evidência:** build exit 0; **teste do usuário: salvou em verde** com a pasta
+  acentuada; conferência independente com `tomllib` (Python): `config.toml` parseia
+  OK como UTF-8, com input/output corretos.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

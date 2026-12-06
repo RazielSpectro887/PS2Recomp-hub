@@ -491,6 +491,39 @@ std::string ResolveGhidraOutputForConfig(HubUiState& state, bool& ok) {
     return dest.string();
 }
 
+// Recupera config.toml gravado com bytes CP1252 (caminhos com acento vindos dos
+// seletores ANSI antigos): se o arquivo NAO e UTF-8 valido, converte CP1252->UTF-8
+// preservando todo o conteudo. Arquivo ja valido nao e tocado.
+bool HealConfigEncoding(const std::string& path) {
+#if defined(_WIN32)
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return false;
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (text.empty()) return false;
+    const int size = static_cast<int>(text.size());
+    if (MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), size, nullptr, 0) > 0) {
+        return false;  // ja e UTF-8 valido; o erro de parse e outro
+    }
+    const int wlen = MultiByteToWideChar(1252, 0, text.data(), size, nullptr, 0);
+    if (wlen <= 0) return false;
+    std::vector<wchar_t> wide(static_cast<std::size_t>(wlen));
+    if (MultiByteToWideChar(1252, 0, text.data(), size, wide.data(), wlen) <= 0) return false;
+    const int ulen = WideCharToMultiByte(CP_UTF8, 0, wide.data(), wlen, nullptr, 0, nullptr, nullptr);
+    if (ulen <= 0) return false;
+    std::string utf8(static_cast<std::size_t>(ulen), '\0');
+    if (WideCharToMultiByte(CP_UTF8, 0, wide.data(), wlen, utf8.data(), ulen, nullptr, nullptr) <= 0) {
+        return false;
+    }
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    if (!out) return false;
+    out << utf8;
+    return static_cast<bool>(out);
+#else
+    (void)path;
+    return false;
+#endif
+}
+
 bool SaveHubConfig(HubUiState& state) {
     state.configSaved = false;
     state.configError.clear();
@@ -509,7 +542,13 @@ bool SaveHubConfig(HubUiState& state) {
         }
 
         ps2recomp::ConfigManager manager(state.configPath);
-        ps2recomp::RecompilerConfig config = manager.loadConfig();
+        ps2recomp::RecompilerConfig config;
+        try {
+            config = manager.loadConfig();
+        } catch (const std::exception&) {
+            if (!HealConfigEncoding(state.configPath)) throw;
+            config = manager.loadConfig();
+        }
 
         config.inputPath = state.elf.path;
         config.outputPath = state.outputBuffer;
@@ -886,19 +925,45 @@ bool ValidateElf(const std::string& path, ElfInfo& info) {
 }
 
 #if defined(_WIN32)
+// Caminhos no Hub sao UTF-8 (formato do TOML). Os seletores ANSI devolviam CP1252,
+// que o ConfigManager gravava cru no TOML — arquivo invalido p/ pastas com acento.
+std::string WideToUtf8(const wchar_t* wide) {
+    if (!wide || wide[0] == L'\0') return "";
+    const int len = WideCharToMultiByte(CP_UTF8, 0, wide, -1, nullptr, 0, nullptr, nullptr);
+    if (len <= 0) return "";
+    std::string utf8(static_cast<std::size_t>(len), '\0');
+    WideCharToMultiByte(CP_UTF8, 0, wide, -1, utf8.data(), len, nullptr, nullptr);
+    utf8.resize(static_cast<std::size_t>(len - 1));
+    return utf8;
+}
+
 bool PickFileGeneric(const char* filter, std::string& outPath) {
-    char buffer[MAX_PATH] = "";
-    OPENFILENAMEA ofn{};
+    // Filtro narrow (separado por \0, terminado por \0\0) -> wide, preservando os v's.
+    std::size_t filterLen = 0;
+    while (true) {
+        if (filter[filterLen] == '\0') {
+            if (filter[filterLen + 1] == '\0') {
+                filterLen += 2;
+                break;
+            }
+        }
+        ++filterLen;
+    }
+    std::vector<wchar_t> wideFilter(filterLen + 1, L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, filter, static_cast<int>(filterLen), wideFilter.data(),
+                        static_cast<int>(wideFilter.size()));
+    wchar_t buffer[MAX_PATH] = L"";
+    OPENFILENAMEW ofn{};
     ofn.lStructSize = sizeof(ofn);
     ofn.hwndOwner = GetActiveWindow();
-    ofn.lpstrTitle = "PS2Recomp Hub";
-    ofn.lpstrFilter = filter;
+    ofn.lpstrTitle = L"PS2Recomp Hub";
+    ofn.lpstrFilter = wideFilter.data();
     ofn.lpstrFile = buffer;
-    ofn.nMaxFile = sizeof(buffer);
+    ofn.nMaxFile = MAX_PATH;
     ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST | OFN_HIDEREADONLY;
-    if (GetOpenFileNameA(&ofn) != FALSE) {
-        outPath = buffer;
-        return true;
+    if (GetOpenFileNameW(&ofn) != FALSE) {
+        outPath = WideToUtf8(buffer);
+        return !outPath.empty();
     }
     return false;
 }
@@ -909,17 +974,17 @@ bool PickElfFile(std::string& outPath) {
 }
 
 bool PickFolder(std::string& outPath) {
-    BROWSEINFOA bi{};
+    BROWSEINFOW bi{};
     bi.hwndOwner = GetActiveWindow();
-    bi.lpszTitle = "PS2Recomp Hub";
+    bi.lpszTitle = L"PS2Recomp Hub";
     bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
-    LPITEMIDLIST pidl = SHBrowseForFolderA(&bi);
+    LPITEMIDLIST pidl = SHBrowseForFolderW(&bi);
     if (!pidl) return false;
-    char buffer[MAX_PATH] = "";
-    const bool ok = SHGetPathFromIDListA(pidl, buffer) != FALSE;
+    wchar_t buffer[MAX_PATH] = L"";
+    const bool ok = SHGetPathFromIDListW(pidl, buffer) != FALSE;
     CoTaskMemFree(pidl);
-    if (ok) outPath = buffer;
-    return ok;
+    if (ok) outPath = WideToUtf8(buffer);
+    return ok && !outPath.empty();
 }
 #endif
 

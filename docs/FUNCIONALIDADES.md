@@ -277,6 +277,11 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         "TOML válido." ou erro em vermelho com a posição — e o botão Salvar fica
         desabilitado enquanto houver erro (o salvamento também revalida antes de gravar).
         O destaque visual de sintaxe é a medida 2 da v0.1.4. Teste manual: passou tudo.
+      - **Caminhos UTF-8 de ponta a ponta (06/12/2026):** seletores de arquivo/pasta em
+        wide→UTF-8 + manifest `activeCodePage=UTF-8` no executável; corrigiu a falha ao
+        salvar configs com pastas acentuadas (o seletor ANSI devolvia CP1252 e o TOML
+        saía UTF-8 inválido — o segundo salvamento falhava ao reler). O salvamento
+        também cura configs já gravados em CP1252 convertendo os bytes antes de reler.
       - **Ícone próprio (06/12/2026):** o executável e a janela do Hub ganharam ícone
         original (controle ciano sobre azul-petróleo, `assets/ps2xhub.ico` gerado por
         `scripts/gerar-icone.py`), embutido via recurso Win32 e aplicado com
