@@ -603,6 +603,17 @@
 - **Lição/ação:** limitação do upstream vira regra visível na tela (`csv_note`), nunca
   promessa escondida — e com 1 arquivo nada muda para quem já usava.
 
+### 🟢 Pacote v0.1.3 gerado pelo script (06/12/2026)
+- **Tipo:** 🟢 acerto
+- **Evidência:** bump para 0.1.3 no CMake (fonte única); `scripts/build-dist.ps1` ponta a
+  ponta verde (configure 670,9 s reaproveitando clones, build serial exit 0, gate dumpbin
+  sem MSVCP/VCRUNTIME — só SDL2 + DLLs do Windows — pacote de 7,44 MB com as duas fontes,
+  árvore `build_dist` apagada); abertura maximizada da pasta isolada verificada; zip de
+  3.238.904 bytes copiado para Downloads (hash conferido); dist/zip da v0.1.2 aposentados;
+  exe oficial substituído pela build estática verificada (maximizada, fechamento limpo).
+- **Lição/ação:** o marco v0.1.3 fecha o CSV completo — lista no Passo 2 e nas
+  Configurações, mescla explícita no config — sem tocar em nenhuma função do upstream.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

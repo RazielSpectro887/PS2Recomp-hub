@@ -15,12 +15,12 @@
 | **v0.1.0** | Fluxo completo: escolher ELF → analisar → funções/estratégias → ajustes/salvar → recompilar; CSV no config; diagnósticos (13 suítes); Settings/idiomas; Hex + preview; pacote estático no Release público. |
 | **v0.1.1** | Polish de paridade: salvar log em arquivo (`hub_log.txt`), jump tables detalhadas, seleção de fonte Font_1/Font_2 + arte oficial no README; pacote estático publicado. |
 | **v0.1.2** | **Editar jump tables** (endereço/registrador/entradas via `ConfigManager`) + backup automático do `config.toml`; idiomas pt-PT/es/zh-CN/ja com detecção do SO e etiquetas nativas; CSV também no Passo 2; pacote estático publicado como Latest. |
+| **v0.1.3** | **CSV do Ghidra completo**: lista de múltiplos CSVs no Passo 2 e nas Configurações (mesmo widget/estado, status por arquivo), aplicação em ordem na análise e regra explícita do `ghidra_output` (1 arquivo = caminho direto; 2+ = `hub_ghidra_merged.csv` ao lado do config); pacote estático gerado e verificado. |
 
 ## Próximos marcos (ordem proposta — usuário ajusta a prioridade)
 
 | Versão | Marco (função do original) | Pronto quando |
 |---|---|---|
-| **v0.1.3** | **CSV do Ghidra completo**: lista de múltiplos CSVs nas Configurações (adicionar/remover/aplicar), status por arquivo; regra explícita do que vai para o `ghidra_output` | Teste manual com 2 CSVs passou (06/12/2026); falta carimbar a versão e gerar o pacote |
 | **v0.1.4** | **Editor TOML com destaque**: editor do Passo 4 Avançado destacado + validação de parse antes de salvar (reusa o componente do Studio, com versão pinada) | Abrir/salvar config existente sem perder campos; erro de sintaxe destacado na tela |
 | **v0.1.5** | **Build & Run do jogo gerado**: botão que configura/compila o projeto gerado via subprocesso e abre o runner com o ELF — sem embutir o runtime no Hub | Do config salvo até a janela do jogo, com log e erro traduzido se a compilação falhar |
 | **v0.1.6** | **Upgrade da base upstream**: rebase da branch `hub` para a tag/main nova do ran-j (inventário refeito antes, regressão completa depois) | Build + `ps2x_tests` verdes na base nova; Hub recompilado e retestado ponta a ponta |
