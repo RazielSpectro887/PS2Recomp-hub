@@ -18,6 +18,7 @@
 #include <atomic>
 #include <cctype>
 #include <map>
+#include <unordered_map>
 #include <cstdio>
 #include <cstdint>
 #include <ctime>
@@ -172,6 +173,11 @@ struct HubUiState {
     char search[128] = "";
     int selectedFuncIndex = -1;
     std::map<std::string, OverrideStatus> overrides;
+    // Inspector avancado: cache nome-por-endereco (chamadores/chamados), refeita
+    // apenas quando a selecao ou a quantidade de funcoes muda.
+    int advMapForIndex = -1;
+    std::size_t advMapForCount = 0;
+    std::unordered_map<std::uint32_t, std::string> advNameByAddr;
 
     // Hex + preview (F4e), cacheados por seleção.
     int hexForIndex = -1;
@@ -1373,6 +1379,8 @@ void DrawStepFunctions(HubUiState& state) {
 
     ImGui::TextColored(ImVec4(0.35f, 0.75f, 1.0f, 1.0f), "%s", lang.Tr("step_functions"));
     ImGui::Separator();
+    ImGui::TextWrapped("%s", lang.Tr("step3_purpose_hint"));
+    ImGui::Spacing();
 
 #if defined(PS2X_HUB_LINKED_LIBS)
     std::shared_ptr<ps2recomp::ElfAnalyzer> analyzer;
@@ -1478,6 +1486,47 @@ void DrawStepFunctions(HubUiState& state) {
                 if (lang.IsAdvanced()) {
                     ImGui::TextDisabled(lang.Tr("advanced_calls"), func.callers.size(),
                                         func.callees.size());
+                    if (state.advMapForIndex != state.selectedFuncIndex ||
+                        state.advMapForCount != funcs.size()) {
+                        state.advNameByAddr.clear();
+                        state.advNameByAddr.reserve(funcs.size() * 2);
+                        for (const auto& entry : funcs) {
+                            state.advNameByAddr.emplace(entry.start, entry.name);
+                        }
+                        state.advMapForIndex = state.selectedFuncIndex;
+                        state.advMapForCount = funcs.size();
+                    }
+                    auto drawAddrList = [&](const char* childId, const char* titleKey,
+                                            const std::vector<std::uint32_t>& addrs) {
+                        ImGui::Text("%s", lang.Tr(titleKey));
+                        ImGui::BeginChild(childId, ImVec2(0, 110), true);
+                        if (addrs.empty()) {
+                            ImGui::TextDisabled("%s", lang.Tr("adv_none"));
+                        } else {
+                            for (const std::uint32_t addr : addrs) {
+                                const auto foundName = state.advNameByAddr.find(addr);
+                                if (foundName != state.advNameByAddr.end()) {
+                                    ImGui::Text("  %s 0x%08x", foundName->second.c_str(), addr);
+                                } else {
+                                    ImGui::Text("  0x%08x", addr);
+                                }
+                            }
+                        }
+                        ImGui::EndChild();
+                    };
+                    drawAddrList("AdvCallers", "adv_callers_title", func.callers);
+                    drawAddrList("AdvCallees", "adv_callees_title", func.callees);
+                    std::size_t nCall = 0, nJump = 0, nMmi = 0, nVu = 0, nMmio = 0, nDelay = 0;
+                    for (const auto& inst : func.instructions) {
+                        if (inst.isCall) ++nCall;
+                        if (inst.isJump || inst.isBranch) ++nJump;
+                        if (inst.isMMI) ++nMmi;
+                        if (inst.isVU) ++nVu;
+                        if (inst.isMmio) ++nMmio;
+                        if (inst.hasDelaySlot) ++nDelay;
+                    }
+                    ImGui::TextDisabled(lang.Tr("adv_flag_counts"), nCall, nJump, nMmi, nVu,
+                                        nMmio, nDelay);
                 }
                 ImGui::EndTabItem();
             }

@@ -676,6 +676,24 @@
 - **Lição/ação:** progresso honesto se deriva dos sinais que o programa já emite;
   animação decorativa que vai e volta só confunde quem está aprendendo.
 
+### 🟢 Inspector avançado da função + explicação do papel do Passo 3 (06/12/2026)
+- **Tipo:** 🟢 acerto (primeira parte do "Avançado de verdade" — só dados que o
+  analisador já produz, nada inventado)
+- **Contexto:** o próprio usuário desenvolveu a dúvida de quem vai usar: o Passo 3 é
+  só para ver detalhes e ajustar a estratégia de cada função (a recompilação, no
+  Passo 5, é sempre do projeto inteiro pelo config salvo). Botões de "selecionar
+  todas" chegaram a ser implementados e foram **removidos por completo** (código e
+  traduções, zero referências) antes de qualquer build oficial — no lugar deles
+  entra só uma explicação breve no topo da tela.
+- **Evidência:** texto explicativo no topo do Passo 3 nas 6 línguas; no Avançado, a
+  aba Detalhes lista **chamadores e chamados por nome + endereço** (cache por
+  seleção) e a contagem de flags das instruções já decodificadas (chamadas,
+  saltos/desvios, MMI, VU, MMIO, delay slots). Simples inalterado. Build exit 0,
+  maximizada verificada, oficial por hash. **Teste manual do usuário: passou tudo.**
+- **Lição/ação:** quando a dúvida é conceitual, uma explicação na tela resolve
+  melhor que feature nova; e o Avançado cresce expondo o que o original já produz —
+  sem hex editável, sem chaves novas, sem comportamento inventado.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

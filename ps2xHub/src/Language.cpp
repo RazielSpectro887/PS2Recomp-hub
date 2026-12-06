@@ -50,6 +50,15 @@ void LanguageManager::PopulateEuropeanPortuguese() {
         {"toml_valid", "TOML válido."},
         {"toml_invalid", "Erro de sintaxe no TOML: %s"},
         {"toml_save_blocked", "Corrija o erro de sintaxe para guardar."},
+        {"adv_callers_title", "Funções que chamam esta:"},
+        {"adv_callees_title", "Funções chamadas por esta:"},
+        {"adv_none", "(nenhuma)"},
+        {"adv_flag_counts",
+         "Instruções — chamadas %zu · saltos/desvios %zu · MMI %zu · VU %zu · MMIO %zu · delay slot %zu"},
+        {"step3_purpose_hint",
+         "Aqui você vê os detalhes de cada função e ajusta a estratégia dela (padrão, stub, "
+         "excluir ou forçar). A recompilação acontece no passo 5, para o projeto inteiro, "
+         "conforme a configuração guardada no passo 4."},
     };
 }
 
@@ -84,6 +93,10 @@ void LanguageManager::PopulateSpanish() {
         {"step_pick_game", "1. Tu juego"},
         {"step_analyze", "2. Análisis"},
         {"step_functions", "3. Funciones"},
+        {"step3_purpose_hint",
+         "Aquí ves los detalles de cada función y ajustas su estrategia (predeterminada, stub, "
+         "omitir o forzar). La recompilación ocurre en el paso 5, para todo el proyecto, "
+         "según la configuración guardada en el paso 4."},
         {"step_adjust", "4. Ajustes"},
         {"step_recompile", "5. Recompilar"},
         {"pick_hint",
@@ -124,6 +137,11 @@ void LanguageManager::PopulateSpanish() {
         {"meta_size", "Tamaño:"},
         {"meta_instructions", "Instrucciones:"},
         {"advanced_calls", "Llamadores: %zu · Llamadas: %zu"},
+        {"adv_callers_title", "Funciones que llaman a esta:"},
+        {"adv_callees_title", "Funciones llamadas por esta:"},
+        {"adv_none", "(ninguna)"},
+        {"adv_flag_counts",
+         "Instrucciones — llamadas %zu · saltos/desvíos %zu · MMI %zu · VU %zu · MMIO %zu · delay slot %zu"},
         {"col_function", "Función"},
         {"col_address", "Dirección"},
         {"col_size", "Tamaño"},
@@ -290,6 +308,9 @@ void LanguageManager::PopulateChinese() {
         {"step_pick_game", "1. 你的游戏"},
         {"step_analyze", "2. 分析"},
         {"step_functions", "3. 函数"},
+        {"step3_purpose_hint",
+         "这里可以查看每个函数的详细信息并调整其策略（默认、stub、跳过或强制）。"
+         "重新编译在第 5 步完成，针对整个项目，使用第 4 步保存的配置。"},
         {"step_adjust", "4. 设置"},
         {"step_recompile", "5. 重新编译"},
         {"pick_hint",
@@ -328,6 +349,10 @@ void LanguageManager::PopulateChinese() {
         {"meta_size", "大小："},
         {"meta_instructions", "指令："},
         {"advanced_calls", "调用者：%zu · 被调用：%zu"},
+        {"adv_callers_title", "调用此函数的函数："},
+        {"adv_callees_title", "此函数调用的函数："},
+        {"adv_none", "（无）"},
+        {"adv_flag_counts", "指令 — 调用 %zu · 跳转/分支 %zu · MMI %zu · VU %zu · MMIO %zu · 延迟槽 %zu"},
         {"col_function", "函数"},
         {"col_address", "地址"},
         {"col_size", "大小"},
@@ -470,6 +495,9 @@ void LanguageManager::PopulateJapanese() {
         {"step_pick_game", "1. ゲーム"},
         {"step_analyze", "2. 分析"},
         {"step_functions", "3. 関数"},
+        {"step3_purpose_hint",
+         "ここでは各関数の詳細を見て戦略（標準、スタブ、スキップ、強制）を調整できます。"
+         "再コンパイルは手順5でプロジェクト全体に対して行われ、手順4で保存した設定が使われます。"},
         {"step_adjust", "4. 設定"},
         {"step_recompile", "5. 再コンパイル"},
         {"pick_hint",
@@ -510,6 +538,10 @@ void LanguageManager::PopulateJapanese() {
         {"meta_size", "サイズ："},
         {"meta_instructions", "命令："},
         {"advanced_calls", "呼び出し元：%zu · 呼び出し先：%zu"},
+        {"adv_callers_title", "この関数を呼ぶ関数："},
+        {"adv_callees_title", "この関数が呼ぶ関数："},
+        {"adv_none", "（なし）"},
+        {"adv_flag_counts", "命令 — 呼び出し %zu · ジャンプ/分岐 %zu · MMI %zu · VU %zu · MMIO %zu · ディレイスロット %zu"},
         {"col_function", "関数"},
         {"col_address", "アドレス"},
         {"col_size", "サイズ"},
@@ -676,6 +708,13 @@ void LanguageManager::Init(const std::string& settingsPath) {
         {"step_pick_game", {"1. Seu jogo", "1. Your game"}},
         {"step_analyze", {"2. Análise", "2. Analysis"}},
         {"step_functions", {"3. Funções", "3. Functions"}},
+        {"step3_purpose_hint",
+         {"Aqui você vê os detalhes de cada função e ajusta a estratégia dela (padrão, stub, "
+          "pular ou forçar). A recompilação acontece no passo 5, para o projeto inteiro, "
+          "conforme o config salvo no passo 4.",
+          "Here you can view each function's details and adjust its strategy (default, stub, "
+          "skip or force). Recompilation happens in step 5, for the whole project, using "
+          "the config saved in step 4."}},
         {"step_adjust", {"4. Ajustes", "4. Settings"}},
         {"step_recompile", {"5. Recompilar", "5. Recompile"}},
         {"pick_hint",
@@ -731,6 +770,12 @@ void LanguageManager::Init(const std::string& settingsPath) {
         {"meta_instructions", {"Instruções:", "Instructions:"}},
         {"advanced_calls",
          {"Chamadores: %zu · Chamadas: %zu", "Callers: %zu · Callees: %zu"}},
+        {"adv_callers_title", {"Funções que chamam esta:", "Functions that call this:"}},
+        {"adv_callees_title", {"Funções chamadas por esta:", "Functions called by this:"}},
+        {"adv_none", {"(nenhuma)", "(none)"}},
+        {"adv_flag_counts",
+         {"Instruções — chamadas %zu · saltos/desvios %zu · MMI %zu · VU %zu · MMIO %zu · delay slot %zu",
+          "Instructions — calls %zu · jumps/branches %zu · MMI %zu · VU %zu · MMIO %zu · delay slots %zu"}},
         {"col_function", {"Função", "Function"}},
         {"col_address", {"Endereço", "Address"}},
         {"col_size", {"Tamanho", "Size"}},

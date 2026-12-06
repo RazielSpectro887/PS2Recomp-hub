@@ -257,6 +257,13 @@ pass/fail, sem alterar o `ps2x_tests.exe` de terminal.
         recursivas → registradores → assinaturas → otimização → concluída), com a
         porcentagem dentro da barra e sem nunca descer — substituiu a antiga animação
         senoidal. Teste manual breve do usuário: aprovada.
+      - **Inspector avançado da função — A1 (06/12/2026):** só no Avançado, a aba Detalhes
+        do Passo 3 lista chamadores/chamados **por nome + endereço** e a contagem de flags
+        das instruções decodificadas (chamadas, saltos/desvios, MMI, VU, MMIO, delay
+        slots). O topo do Passo 3 ganhou uma explicação breve do papel da etapa (ver
+        detalhes/ajustar estratégia; recompilar é no Passo 5, projeto inteiro pelo
+        config) — seleção em massa foi avaliada e descartada pelo usuário em favor da
+        explicação. Teste manual: passou tudo.
       - **Validação TOML ao vivo (v0.1.4 em andamento, 06/12/2026):** enquanto edita o
         TOML cru, o Hub valida a sintaxe com o mesmo parser do `ConfigManager` — verde
         "TOML válido." ou erro em vermelho com a posição — e o botão Salvar fica
