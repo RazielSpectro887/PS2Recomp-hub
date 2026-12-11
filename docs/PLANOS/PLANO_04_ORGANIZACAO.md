@@ -6,6 +6,7 @@
 | Escopo | **Somente `ps2xHub/` (+ `docs/` e o `CMakeLists.txt` do Hub)**. Nenhum arquivo do upstream é tocado — eles já estão bem organizados |
 | Regra | Mover é mover: corpo de função não muda, só muda de arquivo. Uma medida por commit, build + smoke a cada medida |
 | Pré-condição | Org-2 em diante só depois que aparência + M2 (v0.1.5) forem testadas e commitadas — não se parte um arquivo com mudança pendente dentro dele |
+| Execução | **Org-1..Org-7 concluídas em 11/12/2026** (snapshot pré-split `30883b3`; um commit por medida, build EXIT=0 + smoke em cada uma; diff restrito a `ps2xHub/`+`docs/`). Teste manual do usuário da aparência/M2 segue pendente na fila |
 
 ---
 

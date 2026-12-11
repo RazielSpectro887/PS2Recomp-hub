@@ -770,6 +770,31 @@
   fases estáveis sim, contagem frágil não. Faltam M2 (compilar o runner) e M3
   (executar com o ELF) na v0.1.5.
 
+### 🟢 Aparência PS2 do Avançado + organização do código do Hub — Org-1..Org-7 (11/12/2026)
+- **Tipo:** 🟢 acerto (direção do usuário: PS2 tecnológico/retrô; Básico intocado)
+- **Contexto:** o programa estava "muito simples" (Simples = ImGui estoque) e as funções
+  novas do Hub estavam empilhadas por ordem de chegada num `main.cpp` de 3.376 linhas.
+  Decisões do usuário: direção visual PS2 tecnológica/retrô; **só o Avançado muda** (o
+  Básico continua o mesmo); organizar só `ps2xHub/`, upstream intocado.
+- **Evidência:** `ApplyTheme` com paleta azul-marinho→azul PS2→ciano elétrico só no
+  Avançado (Claro lavado; Personalizado mantém o acento do usuário), arredondamentos/
+  bordas e densidade compacta; no Simples o tema restaura defaults + cores originais.
+  Faixa-resumo no topo do conteúdo e sidebar com `[OK]`/`[--]` + barra no passo atual,
+  só no Avançado. Screenshots do agente conferiram os dois modos (inclusive o defeito
+  da barra de menus cinza, corrigido via `ImGuiCol_MenuBarBg` — nome real desta versão
+  do ImGui, pego por erro de build). Snapshot commitado em `30883b3` (M2 + aparência;
+  **teste manual do usuário ainda pendente**). Organização em commits próprios por
+  medida (Org-1 `3c36a99`, Org-2 `354a39c`, Org-3 `46d5c8b`, Org-4 `ed63505`,
+  Org-5 `774aa69`, Org-6a `9a71557`, Org-6b `760157d`, Org-7 `14ae087`), corpos movidos
+  verbatim para `HubState.hpp`/`Theme`/`Platform`/`Jobs`/`Steps`/`Shell`/tabelas de
+  idioma; `main.cpp` de 3.376 → 311 linhas. Cada medida: build integrado EXIT=0 +
+  janela abrindo. Diff desde `1f6eaec` restrito a `ps2xHub/` + `docs/` + `.gitignore`
+  (upstream zero). Suíte final: `ps2x_tests` **263/263** (a corrida do semáforo passou
+  desta vez, coerente com a investigação anterior).
+- **Lição/ação:** organizado, cada toque volta a ser pequeno e verificável. O
+  `register_functions.cpp` gerado pelo teste do "Preparar" segue fora dos commits
+  (intocado na árvore, necessário ao teste pendente da M2) e não deve ser commitado.
+
 ---
 
 ## Pendências conhecidas (não são erros, são fila)

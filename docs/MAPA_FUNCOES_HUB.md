@@ -5,6 +5,11 @@ e `Language.cpp` (1.360 linhas). A linha é o **início** da definição; o inte
 a função seguinte. A coluna "Destino" é a divisão do `PLANO_04_ORGANIZACAO.md` —
 hoje todas moram em `main.cpp`/`Language.cpp`.
 
+> **Atualização 11/12/2026:** a divisão foi executada (Org-2..Org-7 do PLANO_04):
+> "Destino" virou a localização atual em `ps2xHub/src/`. As linhas acima são o retrato
+> pré-split (ninguém re-escreve linha de mapa a cada medida — para achar a função,
+> buscar o nome no módulo dela).
+
 ## `HubState.hpp` (tipos — Org-2)
 
 | Item | Hoje | Linhas |
