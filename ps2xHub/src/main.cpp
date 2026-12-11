@@ -259,6 +259,13 @@ struct HubUiState {
     std::string runSourceRoot;
     const char* runPrepareErrorKey = "";
     std::string runPrepareErrorDetail;
+    // Build & Run M2: compilacao do runner em subprocesso (log vai pro painel).
+    std::atomic<int> buildStatus{static_cast<int>(AnalysisStatus::Idle)};
+    std::atomic<float> buildProgress{0.0f};
+    std::atomic<bool> runBuilt{false};
+    std::string runBuiltExe;
+    const char* runBuildErrorKey = "";
+    std::string runBuildErrorDetail;
 
     // Diagnostics (F4b)
     std::atomic<int> diagStatus{static_cast<int>(AnalysisStatus::Idle)};
@@ -796,6 +803,8 @@ void StartPrepareRun(HubUiState& state) {
     if (state.busy.exchange(true)) return;
     state.prepStatus.store(static_cast<int>(AnalysisStatus::Running));
     state.runPrepared.store(false);
+    state.buildStatus.store(static_cast<int>(AnalysisStatus::Idle));
+    state.runBuilt.store(false);
     state.runPrepareErrorKey = "";
     state.runPrepareErrorDetail.clear();
     const std::string outputSnap = state.outputBuffer;
@@ -913,6 +922,262 @@ void StartPrepareRun(HubUiState& state) {
     });
 }
 
+#if defined(_WIN32)
+// Build & Run M2 (v0.1.5): configura e compila o ps2EntryRunner em subprocesso,
+// com a saida inteira no painel de logs. So apresentacao/orquestracao: quem
+// compila e o CMake/MSVC do fluxo original, com os mesmos flags do build-dist.
+std::wstring Utf8ToWideText(const std::string& text) {
+    if (text.empty()) return L"";
+    const int len = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()),
+                                        nullptr, 0);
+    if (len <= 0) return L"";
+    std::wstring wide(static_cast<std::size_t>(len), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), wide.data(), len);
+    return wide;
+}
+
+bool FileExistsWide(const std::wstring& path) {
+    const DWORD attrs = GetFileAttributesW(path.c_str());
+    return attrs != INVALID_FILE_ATTRIBUTES && !(attrs & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+std::string QuoteCommandArg(const std::string& arg) {
+    std::string out = "\"";
+    std::size_t backslashes = 0;
+    for (const char c : arg) {
+        if (c == '\\') {
+            ++backslashes;
+            continue;
+        }
+        if (c == '"') {
+            out.append(backslashes * 2 + 1, '\\');
+            out.push_back(c);
+        } else {
+            out.append(backslashes, '\\');
+            out.push_back(c);
+        }
+        backslashes = 0;
+    }
+    out.append(backslashes * 2, '\\');
+    out.push_back('"');
+    return out;
+}
+
+std::string FindCMakeExe() {
+    if (const char* envPath = std::getenv("CMAKE_EXE")) {
+        if (*envPath != '\0' && FileExistsWide(Utf8ToWideText(envPath))) return envPath;
+    }
+    static const char* kRoots[] = {
+        "C:\\Program Files\\Microsoft Visual Studio\\2022\\BuildTools",
+        "C:\\Program Files\\Microsoft Visual Studio\\2022\\Community",
+        "C:\\Program Files\\Microsoft Visual Studio\\2022\\Professional",
+        "C:\\Program Files\\Microsoft Visual Studio\\2022\\Enterprise",
+        "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools",
+        "C:\\Program Files\\CMake\\bin",
+    };
+    static const char* kSuffix[] = {
+        "\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe",
+        "\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe",
+        "\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe",
+        "\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe",
+        "\\Common7\\IDE\\CommonExtensions\\Microsoft\\CMake\\CMake\\bin\\cmake.exe",
+        "\\cmake.exe",
+    };
+    for (std::size_t i = 0; i < sizeof(kRoots) / sizeof(kRoots[0]); ++i) {
+        const std::string candidate = std::string(kRoots[i]) + kSuffix[i];
+        if (FileExistsWide(Utf8ToWideText(candidate))) return candidate;
+    }
+    return "cmake.exe";  // CreateProcess ainda procura no PATH
+}
+
+// Roda um comando capturando stdout+stderr linha a linha para o painel de logs.
+// Retorna o codigo de saida, -1 = pipe falhou, -2 = nao conseguiu iniciar.
+int RunProcessCapture(const std::string& commandLine, const std::string& workDir,
+                      HubUiState& state) {
+    SECURITY_ATTRIBUTES sa{};
+    sa.nLength = sizeof(sa);
+    sa.bInheritHandle = TRUE;
+    HANDLE readPipe = nullptr;
+    HANDLE writePipe = nullptr;
+    if (!CreatePipe(&readPipe, &writePipe, &sa, 0)) return -1;
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
+    si.dwFlags = STARTF_USESTDHANDLES;
+    si.hStdOutput = writePipe;
+    si.hStdError = writePipe;
+    si.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    PROCESS_INFORMATION pi{};
+    std::wstring cmdWide = Utf8ToWideText(commandLine);
+    const std::wstring dirWide = Utf8ToWideText(workDir);
+    const BOOL created = CreateProcessW(nullptr, cmdWide.data(), nullptr, nullptr, TRUE,
+                                        CREATE_NO_WINDOW, nullptr,
+                                        dirWide.empty() ? nullptr : dirWide.c_str(), &si, &pi);
+    const DWORD spawnError = created ? ERROR_SUCCESS : GetLastError();
+    CloseHandle(writePipe);
+    if (!created) {
+        CloseHandle(readPipe);
+        char buf[128];
+        std::snprintf(buf, sizeof(buf), "CreateProcess erro %lu", spawnError);
+        {
+            std::lock_guard<std::mutex> lock(state.mutex);
+            state.logs.push_back(std::string("[build] ") + buf);
+            state.logVersion.fetch_add(1);
+        }
+        return -2;
+    }
+    auto pushLine = [&state](const std::string& rawLine) {
+        std::string line = rawLine;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.find("Configuring done") != std::string::npos) {
+            if (state.buildProgress.load() < 0.30f) state.buildProgress.store(0.30f);
+        }
+        if (line.find("-- Build files have been written") != std::string::npos) {
+            if (state.buildProgress.load() < 0.35f) state.buildProgress.store(0.35f);
+        }
+        if (line.find("ps2EntryRunner.vcxproj ->") != std::string::npos) {
+            state.buildProgress.store(0.95f);
+        }
+        {
+            std::lock_guard<std::mutex> lock(state.mutex);
+            state.logs.push_back("[build] " + line);
+            state.logVersion.fetch_add(1);
+        }
+    };
+    std::string leftover;
+    char chunk[4096];
+    DWORD readCount = 0;
+    while (ReadFile(readPipe, chunk, sizeof(chunk), &readCount, nullptr) && readCount > 0) {
+        leftover.append(chunk, static_cast<std::size_t>(readCount));
+        std::size_t pos = 0;
+        std::size_t newline = 0;
+        while ((newline = leftover.find('\n', pos)) != std::string::npos) {
+            pushLine(leftover.substr(pos, newline - pos));
+            pos = newline + 1;
+        }
+        leftover.erase(0, pos);
+    }
+    if (!leftover.empty()) pushLine(leftover);
+    CloseHandle(readPipe);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD exitCode = 0;
+    GetExitCodeProcess(pi.hProcess, &exitCode);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return static_cast<int>(exitCode);
+}
+
+void StartBuildRun(HubUiState& state) {
+    if (!state.runPrepared.load()) return;
+    if (state.busy.exchange(true)) return;
+    state.buildStatus.store(static_cast<int>(AnalysisStatus::Running));
+    state.buildProgress.store(0.02f);
+    state.runBuilt.store(false);
+    state.runBuildErrorKey = "";
+    state.runBuildErrorDetail.clear();
+    std::string root = state.runSourceRoot;
+    if (root.empty()) root = FindRuntimeSourceRoot(state.exeDir);
+    state.worker = std::async(std::launch::async, [&state, root]() {
+        auto failWith = [&](const char* key, const std::string& detail) {
+            state.runBuildErrorKey = key;
+            state.runBuildErrorDetail = detail;
+            state.buildStatus.store(static_cast<int>(AnalysisStatus::Failed));
+        };
+        try {
+            namespace fs = std::filesystem;
+            std::error_code ec;
+            const fs::path rootPath(root);
+            const fs::path buildDir = rootPath / "build_run";
+            const std::string cmake = FindCMakeExe();
+            auto joinArgs = [&cmake](std::initializer_list<std::string> args) {
+                std::string command = QuoteCommandArg(cmake);
+                for (const std::string& arg : args) {
+                    command += " " + QuoteCommandArg(arg);
+                }
+                return command;
+            };
+            {
+                std::lock_guard<std::mutex> lock(state.mutex);
+                state.logs.push_back("[Hub] Build&Run: configurando com CMake em " +
+                                     buildDir.string() + " ...");
+                state.logVersion.fetch_add(1);
+            }
+            std::string elfioArg;
+            const fs::path elfioSrc =
+                rootPath / "build_base" / "_deps-src" / "elfio";
+            if (fs::exists(elfioSrc, ec)) {
+                elfioArg = "-DFETCHCONTENT_SOURCE_DIR_ELFIO=" + elfioSrc.string();
+            }
+            const std::string configureCmd =
+                elfioArg.empty()
+                    ? joinArgs({"-S", rootPath.string(), "-B", buildDir.string(), "-G",
+                                "Visual Studio 17 2022", "-A", "x64",
+                                "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+                                "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW",
+                                "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded",
+                                "-DLIBDWARF_CRT=MT", "-DPS2X_BUILD_STUDIO=OFF",
+                                "-DPS2X_BUILD_RUNTIME=ON", "-DPS2X_BUILD_TEST=OFF",
+                                "-DPS2X_BUILD_HUB=OFF"})
+                    : joinArgs({"-S", rootPath.string(), "-B", buildDir.string(), "-G",
+                                "Visual Studio 17 2022", "-A", "x64",
+                                "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+                                "-DCMAKE_POLICY_DEFAULT_CMP0091=NEW",
+                                "-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded",
+                                "-DLIBDWARF_CRT=MT", "-DPS2X_BUILD_STUDIO=OFF",
+                                "-DPS2X_BUILD_RUNTIME=ON", "-DPS2X_BUILD_TEST=OFF",
+                                "-DPS2X_BUILD_HUB=OFF", elfioArg});
+            int code = RunProcessCapture(configureCmd, root, state);
+            if (code == -2) {
+                failWith("build_spawn_failed", cmake);
+                state.busy.store(false);
+                return;
+            }
+            if (code != 0) {
+                failWith("build_configure_failed", "CMake exit " + std::to_string(code));
+                state.busy.store(false);
+                return;
+            }
+            if (state.buildProgress.load() < 0.35f) state.buildProgress.store(0.35f);
+            {
+                std::lock_guard<std::mutex> lock(state.mutex);
+                state.logs.push_back(
+                    "[Hub] Build&Run: compilando ps2EntryRunner (1 job, pode demorar)...");
+                state.logVersion.fetch_add(1);
+            }
+            const std::string buildCmd =
+                joinArgs({"--build", buildDir.string(), "--config", "Release",
+                              "--target", "ps2EntryRunner", "--parallel", "1"});
+            code = RunProcessCapture(buildCmd, root, state);
+            if (code == -2) {
+                failWith("build_spawn_failed", cmake);
+                state.busy.store(false);
+                return;
+            }
+            if (code != 0) {
+                failWith("build_build_failed", "CMake exit " + std::to_string(code));
+                state.busy.store(false);
+                return;
+            }
+            const fs::path exePath =
+                buildDir / "ps2xRuntime" / "Release" / "ps2EntryRunner.exe";
+            if (!fs::exists(exePath, ec)) {
+                failWith("build_no_exe", exePath.string());
+                state.busy.store(false);
+                return;
+            }
+            state.runBuiltExe = exePath.string();
+            state.runBuilt.store(true);
+            state.buildProgress.store(0.98f);
+            state.buildStatus.store(static_cast<int>(AnalysisStatus::Done));
+        } catch (const std::exception& e) {
+            failWith("build_build_failed", e.what());
+        } catch (...) {
+            failWith("build_build_failed", "unknown error");
+        }
+        state.busy.store(false);
+    });
+}
+#endif
+
 void StartRecompilation(HubUiState& state) {
     if (state.busy.exchange(true)) return;
     state.recompStatus.store(static_cast<int>(AnalysisStatus::Running));
@@ -924,6 +1189,8 @@ void StartRecompilation(HubUiState& state) {
     state.recompProgress.store(0.0f);
     state.prepStatus.store(static_cast<int>(AnalysisStatus::Idle));
     state.runPrepared.store(false);
+    state.buildStatus.store(static_cast<int>(AnalysisStatus::Idle));
+    state.runBuilt.store(false);
     const std::string configPath = state.configPath;
     const std::string outputPath = state.outputBuffer;
     state.worker = std::async(std::launch::async, [&state, configPath, outputPath]() {
@@ -1184,6 +1451,17 @@ void DrawModeToggle(HubUiState& state) {
 
 void DrawSidebar(HubUiState& state) {
     auto& lang = ps2xhub::Lang();
+    const bool advanced = lang.IsAdvanced();
+    const ImVec4 advAccent = lang.Theme() == ps2xhub::ThemeMode::Light
+                                  ? ImVec4(0.0f, 0.45f, 0.65f, 1.0f)
+                                  : ImVec4(0.0f, 0.85f, 1.0f, 1.0f);
+
+    // Avancado se apresenta como outra cabine desde o primeiro olhar.
+    if (advanced) {
+        ImGui::TextColored(advAccent, "%s", lang.Tr("mode_advanced"));
+        ImGui::Separator();
+        ImGui::Spacing();
+    }
 
     const bool analysisDone =
         state.analysisStatus.load() == static_cast<int>(AnalysisStatus::Done);
@@ -1209,10 +1487,21 @@ void DrawSidebar(HubUiState& state) {
             ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.45f, 0.45f, 0.45f, 1.0f));
         }
 
-        char label[128];
-        std::snprintf(label, sizeof(label), "%s", lang.Tr(kStepKeys[step]));
+        char label[160];
+        // Avancado mostra o estado no rotulo; Basico segue so com o texto do passo.
+        const char* stateSuffix =
+            !advanced ? "" : done ? "  [OK]" : unlocked ? "" : "  [--]";
+        std::snprintf(label, sizeof(label), "%s%s", lang.Tr(kStepKeys[step]), stateSuffix);
         if (ImGui::Selectable(label, current, ImGuiSelectableFlags_AllowOverlap)) {
             if (unlocked) state.currentStep = step;
+        }
+        // Barra de acento a esquerda do passo atual (so Avancado).
+        if (advanced && current) {
+            const ImVec2 rectMin = ImGui::GetItemRectMin();
+            const ImVec2 rectMax = ImGui::GetItemRectMax();
+            ImGui::GetWindowDrawList()->AddRectFilled(
+                ImVec2(rectMin.x, rectMin.y), ImVec2(rectMin.x + 4.0f, rectMax.y),
+                ImGui::ColorConvertFloat4ToU32(advAccent));
         }
         if (done || !unlocked) ImGui::PopStyleColor();
         if (!unlocked && ImGui::IsItemHovered()) {
@@ -1707,6 +1996,36 @@ void DrawStepRecompile(HubUiState& state) {
                 ImGui::PopStyleColor();
             }
         }
+#if defined(_WIN32)
+        ImGui::Spacing();
+        {
+            const int buildSt = state.buildStatus.load();
+            if (buildSt == static_cast<int>(AnalysisStatus::Running)) {
+                ImGui::BeginDisabled();
+                ImGui::Button(lang.Tr("build_running"), ImVec2(280, 40));
+                ImGui::EndDisabled();
+                const float frac = state.buildProgress.load();
+                char overlay[32];
+                std::snprintf(overlay, sizeof(overlay), "%d%%",
+                              static_cast<int>(frac * 100.0f + 0.5f));
+                ImGui::ProgressBar(frac, ImVec2(320, 0), overlay);
+            } else if (state.runPrepared.load()) {
+                if (ImGui::Button(lang.Tr("build_run_btn"), ImVec2(280, 40))) {
+                    StartBuildRun(state);
+                }
+            }
+            if (buildSt == static_cast<int>(AnalysisStatus::Done) && state.runBuilt.load()) {
+                ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), lang.Tr("build_done"),
+                                   state.runBuiltExe.c_str());
+            } else if (buildSt == static_cast<int>(AnalysisStatus::Failed) &&
+                       state.runBuildErrorKey[0] != '\0') {
+                ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1.0f, 0.45f, 0.40f, 1.0f));
+                ImGui::TextWrapped(lang.Tr(state.runBuildErrorKey),
+                                   state.runBuildErrorDetail.c_str());
+                ImGui::PopStyleColor();
+            }
+        }
+#endif
     } else if (recompStatus == static_cast<int>(AnalysisStatus::Failed)) {
         ImGui::TextColored(ImVec4(1.0f, 0.45f, 0.40f, 1.0f), "%s", lang.Tr("recompile_failed"));
     }
@@ -2326,76 +2645,131 @@ void DrawStepPlaceholder(const HubUiState& state, int step) {
 void ApplyTheme() {
     auto& lang = ps2xhub::Lang();
     ImGuiStyle& style = ImGui::GetStyle();
+    const bool custom = lang.Theme() == ps2xhub::ThemeMode::Custom;
+    const ImVec4 customAccent = ImVec4(lang.Accent()[0], lang.Accent()[1], lang.Accent()[2],
+                                        lang.Accent()[3]);
 
-    // Modo Avançado: mesma estrutura, outra "roupa" — azul-petróleo escuro + ciano
-    // tecnológico nos destaques. Diferença visível, sem gritar; leitura preservada.
-    if (lang.IsAdvanced()) {
-        // Tema Claro continua claro no Avançado: só os destaques viram tecnológicos.
-        if (lang.Theme() == ps2xhub::ThemeMode::Light) {
-            ImGui::StyleColorsLight(&style);
-            const ImVec4 accent(0.0f, 0.55f, 0.70f, 1.0f);
-            style.Colors[ImGuiCol_Button] = ImVec4(0.72f, 0.88f, 0.94f, 1.0f);
-            style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.55f, 0.82f, 0.90f, 1.0f);
-            style.Colors[ImGuiCol_Header] = ImVec4(0.62f, 0.85f, 0.92f, 1.0f);
-            style.Colors[ImGuiCol_CheckMark] = accent;
-            style.Colors[ImGuiCol_SliderGrab] = accent;
-            style.Colors[ImGuiCol_SliderGrabActive] = accent;
-            style.Colors[ImGuiCol_TabSelected] = ImVec4(0.62f, 0.85f, 0.92f, 1.0f);
-            style.Colors[ImGuiCol_Border] = ImVec4(0.0f, 0.55f, 0.70f, 0.650f);
-            style.Colors[ImGuiCol_Separator] = ImVec4(0.0f, 0.55f, 0.70f, 0.500f);
-            return;
+    // Modo Basico (Simples) intocado (decisao do usuario, 11/12/2026): mesmas
+    // cores e metricas de antes. O reset garante que voltar do Avancado
+    // restaure os defaults em vez de herdar arredondamento/padding dele.
+    if (!lang.IsAdvanced()) {
+        style = ImGuiStyle();
+        switch (lang.Theme()) {
+            case ps2xhub::ThemeMode::Light:
+                ImGui::StyleColorsLight(&style);
+                break;
+            case ps2xhub::ThemeMode::Custom:
+                ImGui::StyleColorsDark(&style);
+                style.Colors[ImGuiCol_Button] = customAccent;
+                style.Colors[ImGuiCol_ButtonHovered] = customAccent;
+                style.Colors[ImGuiCol_Header] = customAccent;
+                style.Colors[ImGuiCol_CheckMark] = customAccent;
+                style.Colors[ImGuiCol_SliderGrab] = customAccent;
+                style.Colors[ImGuiCol_SliderGrabActive] = customAccent;
+                break;
+            case ps2xhub::ThemeMode::Dark:
+            default:
+                ImGui::StyleColorsDark(&style);
+                break;
         }
-        ImGui::StyleColorsDark(&style);
-        const ImVec4 accent =
-            lang.Theme() == ps2xhub::ThemeMode::Custom
-                ? ImVec4(lang.Accent()[0], lang.Accent()[1], lang.Accent()[2], lang.Accent()[3])
-                : ImVec4(0.0f, 0.80f, 0.95f, 1.0f);
-        style.Colors[ImGuiCol_WindowBg] = ImVec4(0.030f, 0.050f, 0.080f, 1.0f);
-        style.Colors[ImGuiCol_ChildBg] = ImVec4(0.045f, 0.075f, 0.110f, 1.0f);
-        style.Colors[ImGuiCol_PopupBg] = ImVec4(0.040f, 0.070f, 0.100f, 1.0f);
-        style.Colors[ImGuiCol_FrameBg] = ImVec4(0.060f, 0.115f, 0.160f, 1.0f);
-        style.Colors[ImGuiCol_FrameBgHovered] = ImVec4(0.085f, 0.175f, 0.230f, 1.0f);
-        style.Colors[ImGuiCol_FrameBgActive] = ImVec4(0.100f, 0.220f, 0.290f, 1.0f);
-        style.Colors[ImGuiCol_Text] = ImVec4(0.880f, 0.955f, 1.000f, 1.0f);
-        style.Colors[ImGuiCol_TextDisabled] = ImVec4(0.450f, 0.620f, 0.700f, 1.0f);
-        style.Colors[ImGuiCol_Border] = ImVec4(0.000f, 0.450f, 0.550f, 0.700f);
-        style.Colors[ImGuiCol_Separator] = ImVec4(0.000f, 0.450f, 0.550f, 0.600f);
-        style.Colors[ImGuiCol_Button] = ImVec4(0.020f, 0.240f, 0.310f, 1.0f);
-        style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.035f, 0.360f, 0.460f, 1.0f);
-        style.Colors[ImGuiCol_Header] = ImVec4(0.020f, 0.300f, 0.390f, 1.0f);
-        style.Colors[ImGuiCol_HeaderHovered] = ImVec4(0.035f, 0.420f, 0.530f, 1.0f);
+        return;
+    }
+
+    // So o Avancado muda: identidade PS2 tecnologica (direcao do usuario):
+    // azul-marinho profundo -> azul PS2 -> ciano eletrico. Formato nao muda.
+    if (lang.Theme() == ps2xhub::ThemeMode::Light) {
+        // Tema Claro continua claro: mesma identidade em versao lavada.
+        ImGui::StyleColorsLight(&style);
+        const ImVec4 accent(0.0f, 0.55f, 0.70f, 1.0f);
+        style.Colors[ImGuiCol_MenuBarBg] = ImVec4(0.80f, 0.89f, 0.98f, 1.0f);
+        style.Colors[ImGuiCol_Button] = ImVec4(0.72f, 0.84f, 0.98f, 1.0f);
+        style.Colors[ImGuiCol_ButtonHovered] = ImVec4(0.52f, 0.74f, 0.98f, 1.0f);
+        style.Colors[ImGuiCol_ButtonActive] = ImVec4(0.38f, 0.64f, 0.96f, 1.0f);
+        style.Colors[ImGuiCol_Header] = ImVec4(0.60f, 0.80f, 0.98f, 1.0f);
+        style.Colors[ImGuiCol_HeaderHovered] = ImVec4(0.48f, 0.72f, 0.98f, 1.0f);
         style.Colors[ImGuiCol_HeaderActive] = accent;
         style.Colors[ImGuiCol_CheckMark] = accent;
         style.Colors[ImGuiCol_SliderGrab] = accent;
         style.Colors[ImGuiCol_SliderGrabActive] = accent;
-        style.Colors[ImGuiCol_TitleBg] = ImVec4(0.015f, 0.045f, 0.070f, 1.0f);
-        style.Colors[ImGuiCol_TitleBgActive] = ImVec4(0.030f, 0.100f, 0.150f, 1.0f);
-        style.Colors[ImGuiCol_Tab] = ImVec4(0.030f, 0.110f, 0.160f, 1.0f);
-        style.Colors[ImGuiCol_TabHovered] = ImVec4(0.040f, 0.220f, 0.300f, 1.0f);
-        style.Colors[ImGuiCol_TabSelected] = ImVec4(0.020f, 0.300f, 0.390f, 1.0f);
-        return;
+        style.Colors[ImGuiCol_TabSelected] = ImVec4(0.60f, 0.80f, 0.98f, 1.0f);
+        style.Colors[ImGuiCol_TabSelectedOverline] = accent;
+        style.Colors[ImGuiCol_Border] = ImVec4(0.0f, 0.38f, 0.78f, 0.650f);
+        style.Colors[ImGuiCol_Separator] = ImVec4(0.0f, 0.40f, 0.80f, 0.500f);
+        style.Colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.45f, 0.68f, 0.95f, 1.0f);
+        style.Colors[ImGuiCol_ScrollbarGrabHovered] = accent;
+        style.Colors[ImGuiCol_ScrollbarGrabActive] = accent;
+    } else {
+        ImGui::StyleColorsDark(&style);
+        const ImVec4 accent = custom ? customAccent : ImVec4(0.0f, 0.85f, 1.0f, 1.0f);
+        const ImVec4 button = custom ? accent : ImVec4(0.015f, 0.20f, 0.55f, 1.0f);
+        const ImVec4 buttonHovered = custom ? accent : ImVec4(0.02f, 0.33f, 0.75f, 1.0f);
+        const ImVec4 header = custom ? accent : ImVec4(0.02f, 0.24f, 0.58f, 1.0f);
+        const ImVec4 headerHovered = custom ? accent : ImVec4(0.03f, 0.37f, 0.80f, 1.0f);
+        const ImVec4 tabSelected = custom ? accent : ImVec4(0.02f, 0.32f, 0.85f, 1.0f);
+        style.Colors[ImGuiCol_MenuBarBg] = ImVec4(0.008f, 0.022f, 0.070f, 1.0f);
+        style.Colors[ImGuiCol_WindowBg] = ImVec4(0.008f, 0.025f, 0.080f, 1.0f);
+        style.Colors[ImGuiCol_ChildBg] = ImVec4(0.015f, 0.045f, 0.120f, 1.0f);
+        style.Colors[ImGuiCol_PopupBg] = ImVec4(0.012f, 0.035f, 0.100f, 0.980f);
+        style.Colors[ImGuiCol_FrameBg] = ImVec4(0.025f, 0.085f, 0.210f, 1.0f);
+        style.Colors[ImGuiCol_FrameBgHovered] = ImVec4(0.040f, 0.135f, 0.310f, 1.0f);
+        style.Colors[ImGuiCol_FrameBgActive] = ImVec4(0.050f, 0.175f, 0.390f, 1.0f);
+        style.Colors[ImGuiCol_Text] = ImVec4(0.870f, 0.950f, 1.000f, 1.0f);
+        style.Colors[ImGuiCol_TextDisabled] = ImVec4(0.420f, 0.580f, 0.790f, 1.0f);
+        style.Colors[ImGuiCol_Border] = ImVec4(0.000f, 0.520f, 0.880f, 0.750f);
+        style.Colors[ImGuiCol_Separator] = ImVec4(0.000f, 0.470f, 0.830f, 0.550f);
+        style.Colors[ImGuiCol_SeparatorHovered] = ImVec4(0.000f, 0.720f, 0.970f, 0.900f);
+        style.Colors[ImGuiCol_SeparatorActive] = accent;
+        style.Colors[ImGuiCol_Button] = button;
+        style.Colors[ImGuiCol_ButtonHovered] = buttonHovered;
+        style.Colors[ImGuiCol_ButtonActive] = custom ? accent : ImVec4(0.0f, 0.48f, 0.92f, 1.0f);
+        style.Colors[ImGuiCol_Header] = header;
+        style.Colors[ImGuiCol_HeaderHovered] = headerHovered;
+        style.Colors[ImGuiCol_HeaderActive] = accent;
+        style.Colors[ImGuiCol_CheckMark] = accent;
+        style.Colors[ImGuiCol_SliderGrab] = accent;
+        style.Colors[ImGuiCol_SliderGrabActive] = accent;
+        style.Colors[ImGuiCol_TitleBg] = ImVec4(0.008f, 0.020f, 0.065f, 1.0f);
+        style.Colors[ImGuiCol_TitleBgActive] = ImVec4(0.015f, 0.105f, 0.340f, 1.0f);
+        style.Colors[ImGuiCol_TitleBgCollapsed] = ImVec4(0.008f, 0.020f, 0.065f, 0.750f);
+        style.Colors[ImGuiCol_Tab] = ImVec4(0.012f, 0.050f, 0.155f, 1.0f);
+        style.Colors[ImGuiCol_TabHovered] = ImVec4(0.020f, 0.260f, 0.640f, 1.0f);
+        style.Colors[ImGuiCol_TabSelected] = tabSelected;
+        style.Colors[ImGuiCol_TabSelectedOverline] = accent;
+        style.Colors[ImGuiCol_TabDimmed] = ImVec4(0.010f, 0.035f, 0.095f, 1.0f);
+        style.Colors[ImGuiCol_TabDimmedSelected] = ImVec4(0.015f, 0.085f, 0.230f, 1.0f);
+        style.Colors[ImGuiCol_ScrollbarBg] = ImVec4(0.008f, 0.020f, 0.065f, 0.600f);
+        style.Colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.020f, 0.230f, 0.510f, 1.0f);
+        style.Colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.030f, 0.360f, 0.730f, 1.0f);
+        style.Colors[ImGuiCol_ScrollbarGrabActive] = accent;
+        style.Colors[ImGuiCol_PlotLines] = accent;
+        style.Colors[ImGuiCol_PlotHistogram] = accent;
+        style.Colors[ImGuiCol_NavHighlight] = accent;
+        style.Colors[ImGuiCol_TableHeaderBg] = header;
+        style.Colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0.000f, 0.020f, 0.080f, 0.650f);
     }
-    switch (lang.Theme()) {
-        case ps2xhub::ThemeMode::Light:
-            ImGui::StyleColorsLight(&style);
-            break;
-        case ps2xhub::ThemeMode::Custom: {
-            ImGui::StyleColorsDark(&style);
-            const ImVec4 accent = ImVec4(lang.Accent()[0], lang.Accent()[1], lang.Accent()[2],
-                                         lang.Accent()[3]);
-            style.Colors[ImGuiCol_Button] = accent;
-            style.Colors[ImGuiCol_ButtonHovered] = accent;
-            style.Colors[ImGuiCol_Header] = accent;
-            style.Colors[ImGuiCol_CheckMark] = accent;
-            style.Colors[ImGuiCol_SliderGrab] = accent;
-            style.Colors[ImGuiCol_SliderGrabActive] = accent;
-            break;
-        }
-        case ps2xhub::ThemeMode::Dark:
-        default:
-            ImGui::StyleColorsDark(&style);
-            break;
-    }
+
+    // Metricas da identidade: respiro e cantos, igual nas janelas e popups.
+    // So apresentacao — nenhum controle muda de lugar, tamanho ou funcao.
+    style.WindowRounding = 6.0f;
+    style.ChildRounding = 5.0f;
+    style.FrameRounding = 4.0f;
+    style.PopupRounding = 5.0f;
+    style.TabRounding = 4.0f;
+    style.ScrollbarRounding = 6.0f;
+    style.GrabRounding = 4.0f;
+    style.WindowBorderSize = 1.0f;
+    style.ChildBorderSize = 1.0f;
+    style.FrameBorderSize = 1.0f;
+    style.PopupBorderSize = 1.0f;
+    // Densidade do Avancado: compacta (cabine de trabalho — mais informacao
+    // por tela, menos respiro). O Basico nunca chega aqui (retorno acima).
+    style.WindowPadding = ImVec2(8.0f, 8.0f);
+    style.FramePadding = ImVec2(8.0f, 4.0f);
+    style.ItemSpacing = ImVec2(8.0f, 5.0f);
+    style.ItemInnerSpacing = ImVec2(4.0f, 4.0f);
+    style.IndentSpacing = 16.0f;
+    style.ScrollbarSize = 14.0f;
+    style.GrabMinSize = 32.0f;
 }
 
 void DrawSettingsWindow(HubUiState& state) {
@@ -2606,6 +2980,62 @@ void DrawGlossaryWindow(HubUiState& state) {
     ImGui::End();
 }
 
+// Faixa-resumo do Avancado: estado do projeto sempre visivel, em qualquer passo.
+// So le estado que ja existe (ELF, analise, config) — nao inventa dado nenhum.
+void DrawAdvancedSummary(HubUiState& state) {
+    auto& lang = ps2xhub::Lang();
+    const ImVec4 advAccent = lang.Theme() == ps2xhub::ThemeMode::Light
+                                  ? ImVec4(0.0f, 0.45f, 0.65f, 1.0f)
+                                  : ImVec4(0.0f, 0.85f, 1.0f, 1.0f);
+
+    std::size_t funcCount = 0;
+    bool hasFuncs = false;
+#if defined(PS2X_HUB_LINKED_LIBS)
+    {
+        std::shared_ptr<ps2recomp::ElfAnalyzer> analyzer;
+        {
+            std::lock_guard<std::mutex> lock(state.mutex);
+            analyzer = state.analyzer;
+        }
+        if (analyzer) {
+            funcCount = analyzer->getFunctions().size();
+            hasFuncs = true;
+        }
+    }
+#endif
+
+    ImGui::BeginChild("AdvSummary", ImVec2(0, 32), true);
+    ImGui::TextColored(advAccent, "%s", lang.Tr("mode_advanced"));
+    ImGui::SameLine();
+    ImGui::TextDisabled("|");
+    ImGui::SameLine();
+    ImGui::Text("%s", lang.Tr("adv_sum_elf"));
+    ImGui::SameLine();
+    ImGui::Text("%s", state.elf.valid ? state.elf.fileName.c_str() : "-");
+    ImGui::SameLine();
+    ImGui::TextDisabled("|");
+    ImGui::SameLine();
+    ImGui::Text("%s", lang.Tr("adv_sum_functions"));
+    ImGui::SameLine();
+    if (hasFuncs) {
+        ImGui::Text("%zu", funcCount);
+    } else {
+        ImGui::Text("-");
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("|");
+    ImGui::SameLine();
+    ImGui::Text("%s", lang.Tr("adv_sum_config"));
+    ImGui::SameLine();
+    if (state.configSaved) {
+        ImGui::TextColored(ImVec4(0.35f, 0.95f, 0.45f, 1.0f), "%s", lang.Tr("adv_sum_saved"));
+    } else {
+        ImGui::TextDisabled("%s", lang.Tr("adv_sum_pending"));
+    }
+    ImGui::EndChild();
+    ImGui::Spacing();
+}
+
 void DrawMainWindow(HubUiState& state, float fps) {
     auto& lang = ps2xhub::Lang();
     ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -2687,6 +3117,9 @@ void DrawMainWindow(HubUiState& state, float fps) {
     ImGui::SameLine();
 
     ImGui::BeginChild("Content", ImVec2(0, bodyHeight), true);
+    if (lang.IsAdvanced()) {
+        DrawAdvancedSummary(state);
+    }
     if (state.currentStep == 0) {
         DrawStepPickGame(state);
     } else if (state.currentStep == 1) {

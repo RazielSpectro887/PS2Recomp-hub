@@ -24,6 +24,7 @@ ps2xRuntime/output
 /build_hub/
 /build_integrated/
 /build_offcheck/
+/build_run/
 hub_settings.ini
 studio_settings.ini
 output/
