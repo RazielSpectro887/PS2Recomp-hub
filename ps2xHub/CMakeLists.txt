@@ -56,7 +56,7 @@ configure_file(
     @ONLY
 )
 
-add_executable(ps2xHub src/main.cpp src/Language.cpp src/Theme.cpp src/Platform.cpp src/Jobs.cpp)
+add_executable(ps2xHub src/main.cpp src/Language.cpp src/Theme.cpp src/Platform.cpp src/Jobs.cpp src/Steps.cpp)
 target_include_directories(ps2xHub PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
 target_link_libraries(ps2xHub PRIVATE hub_imgui SDL2::SDL2 OpenGL::GL)
 
